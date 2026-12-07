@@ -1,8 +1,8 @@
 import { logout } from '@base-components';
 /**
- * SaraniyakornLayout.tsx
+ * SaraneeyakornLayout.tsx
  *
- * Shared layout shell for all Saraniyakorn sub-pages.
+ * Shared layout shell for all Saraneeyakorn sub-pages.
  * Supports:
  *  - Desktop: Sidebar (248px, fill #FCEFF4) + Topbar (41×41 return button + 601px search bar)
  *  - Mobile (375x812 as per Figma dev notes): Responsive mobile topbar with hamburger drawer
@@ -45,8 +45,8 @@ function SidebarContent({ onItemClick }: SidebarContentProps) {
         pathname === '/aksornsara/comments' ||
         pathname === '/aksornsara/activities' ||
         pathname === '/aksornsara/published-articles' ||
-        pathname === '/saraniyakorn' ||
-        pathname.startsWith('/saraniyakorn/'),
+        pathname === '/saraneeyakorn' ||
+        pathname.startsWith('/saraneeyakorn/'),
     },
     {
       id: 'articles',
@@ -55,7 +55,7 @@ function SidebarContent({ onItemClick }: SidebarContentProps) {
       path: '/aksornsara/articles',
       isActive: (pathname: string) =>
         pathname === '/aksornsara/articles' ||
-        pathname === '/saraniyakorn/articles',
+        pathname === '/saraneeyakorn/articles',
     },
     {
       id: 'create',
@@ -64,7 +64,7 @@ function SidebarContent({ onItemClick }: SidebarContentProps) {
       path: '/aksornsara/create',
       isActive: (pathname: string) =>
         pathname === '/aksornsara/create' ||
-        pathname === '/saraniyakorn/create',
+        pathname === '/saraneeyakorn/create',
     },
     {
       id: 'settings',
@@ -73,7 +73,7 @@ function SidebarContent({ onItemClick }: SidebarContentProps) {
       path: '/aksornsara/settings',
       isActive: (pathname: string) =>
         pathname === '/aksornsara/settings' ||
-        pathname === '/saraniyakorn/settings',
+        pathname === '/saraneeyakorn/settings',
     },
   ];
 
@@ -251,7 +251,7 @@ export interface AksornsaraLayoutProps {
   showTopSearchBar?: boolean;
 }
 
-export type SaraniyakornLayoutProps = AksornsaraLayoutProps;
+export type SaraneeyakornLayoutProps = AksornsaraLayoutProps;
 
 export function AksornsaraLayout({
   children,
@@ -394,5 +394,5 @@ export function AksornsaraLayout({
   );
 }
 
-export { AksornsaraLayout as SaraniyakornLayout };
+export { AksornsaraLayout as SaraneeyakornLayout };
 export default AksornsaraLayout;

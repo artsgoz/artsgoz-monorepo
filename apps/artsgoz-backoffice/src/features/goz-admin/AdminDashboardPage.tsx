@@ -431,7 +431,7 @@ export function AdminDashboardPage() {
               </h3>
               <button
                 type="button"
-                onClick={() => navigate('/saraniyakorn/articles')}
+                onClick={() => navigate('/aksornsara/articles')}
                 className="text-[#DE5D8F] text-[13px] font-bold bg-transparent border-none cursor-pointer hover:underline p-0 flex items-center gap-0.5"
                 style={{ fontFamily: 'ChulaCharasNew, sans-serif' }}
               >

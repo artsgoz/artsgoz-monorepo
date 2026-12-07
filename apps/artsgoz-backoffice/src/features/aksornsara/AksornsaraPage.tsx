@@ -663,5 +663,5 @@ export function AksornsaraPage() {
   );
 }
 
-export { AksornsaraPage as SaraniyakornPage };
+export { AksornsaraPage as SaraneeyakornPage };
 export default AksornsaraPage;

@@ -36,7 +36,7 @@ const tagMap = {
   'ภาพยนตร์': { id: 11, slug: 'film' },
   'ประวัติศาสตร์': { id: 12, slug: 'history' },
   'คำศัพท์': { id: 13, slug: 'vocabulary' },
-  'สาราณียกร': { id: 14, slug: 'saraniyakorn' },
+  'สาราณียกร': { id: 14, slug: 'saraneeyakorn' },
 };
 
 function parseDateToISO(dateStr, yearStr) {
@@ -211,7 +211,7 @@ INSERT INTO tags (id, name, slug) VALUES
 (11, 'ภาพยนตร์', 'film'),
 (12, 'ประวัติศาสตร์', 'history'),
 (13, 'คำศัพท์', 'vocabulary'),
-(14, 'สาราณียกร', 'saraniyakorn')
+(14, 'สาราณียกร', 'saraneeyakorn')
 ON CONFLICT (slug) DO NOTHING;
 
 SELECT setval('tags_id_seq', (SELECT MAX(id) FROM tags));

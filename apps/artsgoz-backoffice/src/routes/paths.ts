@@ -21,14 +21,14 @@ export const PATHS = {
   AKSORNSARA_COMMENTS: '/aksornsara/comments',
   AKSORNSARA_ACTIVITIES: '/aksornsara/activities',
   // Backward compatibility aliases
-  SARANIYAKORN: '/aksornsara',
-  SARANIYAKORN_TRAFFIC: '/aksornsara/traffic',
-  SARANIYAKORN_CATEGORIES: '/aksornsara/categories',
-  SARANIYAKORN_ARTICLES: '/aksornsara/articles',
-  SARANIYAKORN_PUBLISHED_ARTICLES: '/aksornsara/published-articles',
-  SARANIYAKORN_CREATE: '/aksornsara/create',
-  SARANIYAKORN_SETTINGS: '/aksornsara/settings',
-  SARANIYAKORN_COMMENTS: '/aksornsara/comments',
-  SARANIYAKORN_ACTIVITIES: '/aksornsara/activities',
+  SARANEEYAKORN: '/aksornsara',
+  SARANEEYAKORN_TRAFFIC: '/aksornsara/traffic',
+  SARANEEYAKORN_CATEGORIES: '/aksornsara/categories',
+  SARANEEYAKORN_ARTICLES: '/aksornsara/articles',
+  SARANEEYAKORN_PUBLISHED_ARTICLES: '/aksornsara/published-articles',
+  SARANEEYAKORN_CREATE: '/aksornsara/create',
+  SARANEEYAKORN_SETTINGS: '/aksornsara/settings',
+  SARANEEYAKORN_COMMENTS: '/aksornsara/comments',
+  SARANEEYAKORN_ACTIVITIES: '/aksornsara/activities',
 } as const;
 
