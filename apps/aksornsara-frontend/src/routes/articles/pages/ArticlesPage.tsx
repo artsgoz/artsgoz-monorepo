@@ -20,7 +20,7 @@ import {
   ArticleBannerMock,
   formatYearTag,
   usePaginatedArticles,
-  usePublicArticles,
+  useAllPublishedArticles,
   publicArticlesApi,
   type ArticleSummary,
 } from '../../../features/articles/index.js';
@@ -215,17 +215,12 @@ export default function ArticlesPage() {
       const saved = localStorage.getItem('bookmarked_articles');
       if (saved) {
         const parsed = JSON.parse(saved);
-        if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+        if (Array.isArray(parsed)) return parsed;
       }
     } catch {
-      // fallback
+      // fallback to empty list
     }
-    // Initialize with 5 mock articles matching the 5 cards in the Figma mockup
-    const initial = ['art-001', 'art-002', 'art-003', 'art-004', 'art-005'];
-    try {
-      localStorage.setItem('bookmarked_articles', JSON.stringify(initial));
-    } catch {}
-    return initial;
+    return [];
   });
 
   // Filter & Sort state for Saved Items (Frame 6463)
@@ -250,11 +245,9 @@ export default function ArticlesPage() {
     }
   };
 
-  // Only query saved pool when the Saved tab is actually active
-  const { articles: savedSourceArticles } = usePublicArticles({
-    limit: 60,
-    enabled: isSavedTab,
-  });
+  // Only query full published pool when the Saved tab is actually active
+  const { articles: savedSourceArticles, loading: savedLoading } =
+    useAllPublishedArticles(isSavedTab);
 
   // Filter and Sort Saved Articles
   const savedArticles = useMemo(() => {
@@ -354,6 +347,7 @@ export default function ArticlesPage() {
     loading: articlesLoading,
     isFetching: articlesFetching,
     error: articlesError,
+    refetch: refetchArticles,
   } = usePaginatedArticles({
     page: currentPage,
     limit: ITEMS_PER_PAGE,
@@ -573,7 +567,12 @@ export default function ArticlesPage() {
 
           {/* Cards List: Frame blog banner (1056px wide, 44px gap) */}
           <div className="w-full flex flex-col gap-[44px] items-center">
-            {savedArticles.length > 0 ? (
+            {savedLoading ? (
+              <div className="w-full max-w-[1056px] flex flex-col gap-6 animate-pulse">
+                <div className="w-full h-[280px] rounded-[16px] bg-gray-100" />
+                <div className="w-full h-[280px] rounded-[16px] bg-gray-100" />
+              </div>
+            ) : savedArticles.length > 0 ? (
               <div className="w-full flex flex-col gap-[44px] items-center">
                 {savedArticles.map((article) => (
                   <SavedArticleCard
@@ -717,7 +716,10 @@ export default function ArticlesPage() {
                             type="radio"
                             name="articleSortDate"
                             checked={articlesSortOrder === 'newest'}
-                            onChange={() => setArticlesSortOrder('newest')}
+                            onChange={() => {
+                              setArticlesSortOrder('newest');
+                              handlePageChange(1);
+                            }}
                             className="w-4 h-4 accent-[#DE5D8F] border-gray-300 cursor-pointer"
                           />
                           <span className="text-[14px] font-bold">
@@ -729,7 +731,10 @@ export default function ArticlesPage() {
                             type="radio"
                             name="articleSortDate"
                             checked={articlesSortOrder === 'oldest'}
-                            onChange={() => setArticlesSortOrder('oldest')}
+                            onChange={() => {
+                              setArticlesSortOrder('oldest');
+                              handlePageChange(1);
+                            }}
                             className="w-4 h-4 accent-[#DE5D8F] border-gray-300 cursor-pointer"
                           />
                           <span className="text-[14px] font-bold">
@@ -752,20 +757,35 @@ export default function ArticlesPage() {
         </div>
 
         {/* Articles List / Grid */}
-        {articlesError && (
-          <div
-            role="alert"
-            className="w-full rounded-[16px] bg-[#FDE9ED] border border-[#F8BBC8] px-5 py-4 text-[#A61938] font-serif text-[15px]"
-          >
-            ไม่สามารถโหลดรายการบทความได้: {articlesError}
-          </div>
-        )}
-
         {articlesLoading ? (
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6 w-full justify-items-center">
             {Array.from({ length: ITEMS_PER_PAGE }).map((_, idx) => (
               <ArticleCardSkeleton key={`art-sk-${idx}`} />
             ))}
+          </div>
+        ) : articlesError ? (
+          <div
+            role="alert"
+            className="flex flex-col items-center justify-center py-16 px-4 text-center w-full"
+          >
+            <h3 className="text-[20px] font-bold text-[#404041] font-serif mb-2">
+              {t('load_error_title', {
+                defaultValue: 'ไม่สามารถโหลดบทความได้ในขณะนี้',
+              })}
+            </h3>
+            <p className="text-[#6D6D6D] max-w-md text-[15px] font-serif leading-relaxed break-words">
+              {t('load_error_desc', {
+                defaultValue:
+                  'ระบบอาจกำลังเชื่อมต่อข้อมูลอยู่ กรุณาลองใหม่อีกครั้ง',
+              })}
+            </p>
+            <button
+              type="button"
+              onClick={refetchArticles}
+              className="mt-5 px-6 py-2.5 rounded-full bg-[#DE5D8F] hover:bg-[#CA5582] text-white text-[14px] font-serif font-bold border-none cursor-pointer transition-colors shadow-xs"
+            >
+              {t('retry', { defaultValue: 'ลองใหม่อีกครั้ง' })}
+            </button>
           </div>
         ) : currentArticles.length > 0 ? (
           <div
@@ -800,21 +820,39 @@ export default function ArticlesPage() {
             ))}
           </div>
         ) : (
-          <div className="flex flex-col items-center justify-center py-20 px-4 text-center bg-[#F7F8F9] rounded-[24px] border border-dashed border-gray-300 w-full">
-            <Search size={64} className="text-gray-300 mb-4" />
-            <h3 className="text-[20px] font-bold text-gray-700 font-serif mb-2">
-              {t('no_results_title', { defaultValue: 'ไม่พบบทความ' })}
+          <div className="flex flex-col items-center justify-center py-16 px-4 text-center w-full">
+            <Search size={48} className="text-[#D0D0D1] mb-4" strokeWidth={1.75} />
+            <h3 className="text-[20px] font-bold text-[#404041] font-serif mb-2">
+              {searchQuery.trim() || selectedCategory !== 'all'
+                ? t('no_results_title', {
+                    defaultValue: 'ไม่พบบทความที่ตรงกับเงื่อนไข',
+                  })
+                : t('no_articles_title', {
+                    defaultValue: 'ยังไม่มีบทความในขณะนี้',
+                  })}
             </h3>
-            <p className="text-gray-500 max-w-md text-[16px] font-serif break-words">
-              {t('no_results_desc', { defaultValue: 'ลองค้นหาด้วยคำอื่น หรือเลือกหมวดหมู่อื่น' })}
+            <p className="text-[#6D6D6D] max-w-md text-[15px] font-serif leading-relaxed break-words">
+              {searchQuery.trim()
+                ? t('no_results_query_desc', {
+                    query: searchQuery.trim(),
+                    defaultValue: `ไม่พบบทความที่ตรงกับ "${searchQuery.trim()}" ลองใช้คำค้นหาอื่นหรือดูบทความทั้งหมด`,
+                  })
+                : selectedCategory !== 'all'
+                  ? t('no_results_desc', {
+                      defaultValue: 'ลองเปลี่ยนคำค้นหา หรือเลือกดูบทความจากปีอื่น',
+                    })
+                  : t('no_articles_desc', {
+                      defaultValue:
+                        'ติดตามบทความและเรื่องราวใหม่ ๆ จากชมรมสาราณียกรได้เร็ว ๆ นี้',
+                    })}
             </p>
-            {(searchQuery || selectedCategory !== 'all') && (
+            {(searchQuery.trim() || selectedCategory !== 'all') && (
               <button
                 type="button"
                 onClick={handleClearFilters}
-                className="mt-6 px-6 py-2.5 rounded-full bg-[#E992B4] hover:bg-[#DE5D8F] text-white text-[14px] font-serif border-none cursor-pointer transition-colors shadow-xs"
+                className="mt-5 px-6 py-2.5 rounded-full bg-[#DE5D8F] hover:bg-[#CA5582] text-white text-[14px] font-serif font-bold border-none cursor-pointer transition-colors shadow-xs"
               >
-                {t('clear_filters', { defaultValue: 'ล้างตัวกรอง' })}
+                {t('clear_filters', { defaultValue: 'ดูบทความทั้งหมด' })}
               </button>
             )}
           </div>

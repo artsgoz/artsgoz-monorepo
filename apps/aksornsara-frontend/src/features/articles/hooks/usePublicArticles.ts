@@ -2,8 +2,8 @@ import { useEffect, useMemo, useState } from 'react';
 import { API_BASE_URL } from '@base-components';
 import {
   publicArticlesApi,
-  isPublicApiConfigured,
   getCachedArticlesList,
+  getCachedAllPublishedArticles,
   getCachedArticleDetail,
   getCachedArticleSummary,
   type ArticleListQueryParams,
@@ -11,14 +11,7 @@ import {
   type PublicArticleDetail,
   type PublicArticleItem,
 } from '../services/apiClient.js';
-import {
-  formatYearTag,
-  toBuddhistYear,
-  toChristianYear,
-  getArticlesSummaryList,
-  getArticleDetail,
-  fetchArticleDetail,
-} from '../constants.js';
+import { formatYearTag, toChristianYear } from '../constants.js';
 import type { ArticleDetail, ArticleSummary } from '../types.js';
 
 export function useDebouncedValue<T>(value: T, delayMs = 300): T {
@@ -32,23 +25,52 @@ export function useDebouncedValue<T>(value: T, delayMs = 300): T {
   return debounced;
 }
 
+function resolveCategoryName(item: PublicArticleItem): string {
+  if (typeof item.category === 'string' && item.category.trim()) {
+    return item.category.trim();
+  }
+  if (
+    item.category &&
+    typeof item.category === 'object' &&
+    'name' in item.category &&
+    item.category.name
+  ) {
+    return item.category.name;
+  }
+  if (item.category_name?.trim()) {
+    return item.category_name.trim();
+  }
+  if (Array.isArray(item.categories) && item.categories.length > 0) {
+    return item.categories[0];
+  }
+  return '';
+}
+
+function parseTimestamp(dateStr?: string | null): number {
+  if (!dateStr) return 0;
+  const ms = new Date(dateStr).getTime();
+  return Number.isNaN(ms) ? 0 : ms;
+}
+
 export function toArticle(
   item: PublicArticleItem | PublicArticleDetail,
 ): ArticleDetail {
-  const date = item.published_at ? new Date(item.published_at) : null;
+  const rawDate = item.published_at || item.created_at || null;
+  const date = rawDate ? new Date(rawDate) : null;
   const validDate = date && !Number.isNaN(date.getTime()) ? date : null;
   const year = validDate ? String(validDate.getFullYear()) : '';
-  const yearTag = formatYearTag(year, item.published_at);
+  const yearTag = formatYearTag(year, rawDate ?? undefined);
 
-  const image = item.cover_image_url;
+  const rawImage = item.cover_image_url || item.image_url || '';
   const imageUrl =
-    image && !/^https?:\/\//.test(image) && !image.startsWith('/article-images/')
+    rawImage && !/^https?:\/\//.test(rawImage) && !rawImage.startsWith('data:')
       ? API_BASE_URL
-        ? new URL(image, API_BASE_URL).href
-        : image
-      : image;
+        ? new URL(rawImage, API_BASE_URL).href
+        : rawImage
+      : rawImage || undefined;
 
   const routeKey = item.slug || String(item.id);
+  const categoryName = resolveCategoryName(item);
 
   return {
     id: String(item.id),
@@ -64,18 +86,23 @@ export function toArticle(
       : '',
     author: item.author_name || item.writer_credit || 'ชมรมสาราณียกร',
     excerpt: item.excerpt || '',
-    category: item.category_name || yearTag,
+    category: categoryName || yearTag,
     tags: item.tags?.map((tag) => (typeof tag === 'string' ? tag : tag.name)),
-    url: `/articles/${routeKey}`,
+    url: '',
     href: `/articles/${routeKey}`,
     readTime: '',
     imageUrl,
-    contentHtml: 'content' in item ? item.content : undefined,
-    proofreader:
-      'proofreader_credit' in item ? item.proofreader_credit : undefined,
-    illustrator:
-      'illustrator_credit' in item ? item.illustrator_credit : undefined,
-  };
+    contentHtml:
+      'content' in item && item.content && item.content.trim().length > 0
+        ? item.content
+        : undefined,
+    proofreader: item.proofreader_credit || undefined,
+    illustrator: item.illustrator_credit || undefined,
+    references: Array.isArray(item.references) ? item.references : undefined,
+    ...(item.meta_description || item.seo_meta_description
+      ? { metaDescription: item.meta_description || item.seo_meta_description }
+      : {}),
+  } as ArticleDetail;
 }
 
 function normalizeYearFilter(categoryOrYear?: string): string | undefined {
@@ -91,60 +118,54 @@ function normalizeYearFilter(categoryOrYear?: string): string | undefined {
   return /^\d{4}$/.test(ce) ? ce : undefined;
 }
 
-function queryLocalArticles(params: {
-  page: number;
-  limit: number;
-  search?: string;
-  category?: string;
-  sort: 'newest' | 'oldest';
-}): { articles: ArticleSummary[]; pagination: NormalizedPagination } {
-  const all = getArticlesSummaryList();
-  const query = (params.search || '').trim().toLowerCase();
-  const selectedCategory = params.category || 'all';
+function filterAndPaginateByYear(
+  rawItems: PublicArticleItem[],
+  yearCe: string,
+  search: string,
+  sort: 'newest' | 'oldest',
+  page: number,
+  limit: number,
+): { articles: ArticleSummary[]; pagination: NormalizedPagination } {
+  const query = search.trim().toLowerCase();
 
-  const filtered = all.filter((article) => {
-    const yearTag = formatYearTag(article.year, article.date);
-    const matchesCategory =
-      selectedCategory === 'all' ||
-      selectedCategory === 'categories.all' ||
-      selectedCategory === 'ทั้งหมด' ||
-      yearTag === selectedCategory ||
-      article.year === selectedCategory ||
-      toBuddhistYear(article.year) === toBuddhistYear(selectedCategory) ||
-      article.category === selectedCategory ||
-      (article.tags && article.tags.includes(selectedCategory));
+  const matching = rawItems.filter((item) => {
+    const rawDate = item.published_at || item.created_at;
+    const dt = rawDate ? new Date(rawDate) : null;
+    const itemYear =
+      dt && !Number.isNaN(dt.getTime()) ? String(dt.getFullYear()) : '';
 
-    const matchesSearch =
-      query === '' ||
-      article.title.toLowerCase().includes(query) ||
-      article.excerpt.toLowerCase().includes(query) ||
-      article.author.toLowerCase().includes(query) ||
-      yearTag.toLowerCase().includes(query);
+    if (itemYear !== yearCe) return false;
 
-    return matchesCategory && matchesSearch;
+    if (!query) return true;
+    const haystack = [
+      item.title,
+      item.excerpt,
+      item.author_name,
+      item.writer_credit,
+      resolveCategoryName(item),
+    ]
+      .filter(Boolean)
+      .join(' ')
+      .toLowerCase();
+    return haystack.includes(query);
   });
 
-  filtered.sort((a, b) => {
-    const yrA = Number(a.year) || 0;
-    const yrB = Number(b.year) || 0;
-    if (params.sort === 'newest') {
-      if (yrB !== yrA) return yrB - yrA;
-      return b.id.localeCompare(a.id);
-    }
-    if (yrA !== yrB) return yrA - yrB;
-    return a.id.localeCompare(b.id);
+  matching.sort((a, b) => {
+    const tsA = parseTimestamp(a.published_at || a.created_at);
+    const tsB = parseTimestamp(b.published_at || b.created_at);
+    return sort === 'newest' ? tsB - tsA : tsA - tsB;
   });
 
-  const total = filtered.length;
-  const totalPages = Math.max(1, Math.ceil(total / params.limit));
-  const safePage = Math.min(Math.max(1, params.page), totalPages);
-  const start = (safePage - 1) * params.limit;
+  const total = matching.length;
+  const totalPages = Math.max(1, Math.ceil(total / limit));
+  const safePage = Math.min(Math.max(1, page), totalPages);
+  const start = (safePage - 1) * limit;
 
   return {
-    articles: filtered.slice(start, start + params.limit),
+    articles: matching.slice(start, start + limit).map(toArticle),
     pagination: {
       page: safePage,
-      limit: params.limit,
+      limit,
       total,
       totalPages,
     },
@@ -161,11 +182,11 @@ export interface UsePaginatedArticlesOptions {
 }
 
 /**
- * Server-side paginated articles query hook with:
- * - Debounced search (300ms)
- * - In-memory TTL caching (instant back/forward navigation)
- * - Background prefetching of next page
- * - Graceful local fallback when API_BASE is not configured
+ * Production backend-connected articles hook aligned with artsgoz-backend:
+ * - Normal browsing (`all` + search + sort): true server-side pagination (`limit: 8`,
+ *   `sort=published_at`, `order=desc|asc`) with 2-minute TTL cache & next-page prefetch.
+ * - Year filter (`ปี 2569`..`ปี 2564`): batched 100-item loader cached for 5 minutes,
+ *   filtering accurately by `published_at` year across all published articles.
  */
 export function usePaginatedArticles(options: UsePaginatedArticlesOptions = {}) {
   const {
@@ -179,78 +200,132 @@ export function usePaginatedArticles(options: UsePaginatedArticlesOptions = {}) 
 
   const debouncedSearch = useDebouncedValue(search.trim(), 300);
   const yearCe = normalizeYearFilter(category);
-  const apiEnabled = isPublicApiConfigured();
+  const order: 'asc' | 'desc' = sort === 'oldest' ? 'asc' : 'desc';
 
   const apiParams: ArticleListQueryParams = useMemo(
     () => ({
       page,
       limit,
       search: debouncedSearch || undefined,
-      year: yearCe,
-      category_slug:
+      category:
         !yearCe && category && category !== 'all' && category !== 'categories.all'
           ? category
           : undefined,
-      sort,
+      sort: 'published_at',
+      order,
     }),
-    [page, limit, debouncedSearch, yearCe, category, sort],
+    [page, limit, debouncedSearch, yearCe, category, order],
   );
 
-  // Local fallback result (computed synchronously when no API is configured)
-  const localResult = useMemo(() => {
-    if (apiEnabled) return null;
-    return queryLocalArticles({
-      page,
-      limit,
-      search: debouncedSearch,
-      category,
-      sort,
-    });
-  }, [apiEnabled, page, limit, debouncedSearch, category, sort]);
+  // Instant seed from cache if available
+  const initialData = useMemo(() => {
+    if (!enabled) return null;
+    if (yearCe) {
+      const cachedAll = getCachedAllPublishedArticles();
+      if (!cachedAll) return null;
+      return filterAndPaginateByYear(
+        cachedAll,
+        yearCe,
+        debouncedSearch,
+        sort,
+        page,
+        limit,
+      );
+    }
+    const cachedPage = getCachedArticlesList(apiParams);
+    if (!cachedPage) return null;
+    return {
+      articles: cachedPage.data.map(toArticle),
+      pagination: cachedPage.pagination,
+    };
+  }, [enabled, yearCe, debouncedSearch, sort, page, limit, apiParams]);
 
-  const initialCached = apiEnabled ? getCachedArticlesList(apiParams) : undefined;
-
-  const [articles, setArticles] = useState<ArticleSummary[]>(() => {
-    if (!apiEnabled && localResult) return localResult.articles;
-    return initialCached ? initialCached.data.map(toArticle) : [];
-  });
-  const [pagination, setPagination] = useState<NormalizedPagination>(() => {
-    if (!apiEnabled && localResult) return localResult.pagination;
-    return (
-      initialCached?.pagination ?? {
+  const [articles, setArticles] = useState<ArticleSummary[]>(
+    () => initialData?.articles ?? [],
+  );
+  const [pagination, setPagination] = useState<NormalizedPagination>(
+    () =>
+      initialData?.pagination ?? {
         page,
         limit,
         total: 0,
         totalPages: 1,
-      }
-    );
-  });
+      },
+  );
   const [loading, setLoading] = useState<boolean>(
-    () => apiEnabled && enabled && !initialCached,
+    () => enabled && !initialData,
   );
   const [isFetching, setIsFetching] = useState<boolean>(false);
   const [error, setError] = useState<string | null>(null);
+  const [reloadTick, setReloadTick] = useState(0);
+
+  const refetch = () => setReloadTick((n) => n + 1);
 
   useEffect(() => {
     if (!enabled) return;
 
-    if (!apiEnabled) {
-      if (localResult) {
-        setArticles(localResult.articles);
-        setPagination(localResult.pagination);
+    let active = true;
+
+    // ── Mode A: Year Filter (hybrid cached filter by `published_at`) ──
+    if (yearCe) {
+      const cachedAll = getCachedAllPublishedArticles();
+      if (cachedAll) {
+        const computed = filterAndPaginateByYear(
+          cachedAll,
+          yearCe,
+          debouncedSearch,
+          sort,
+          page,
+          limit,
+        );
+        setArticles(computed.articles);
+        setPagination(computed.pagination);
+        setLoading(false);
+        setIsFetching(false);
+        setError(null);
+        return;
       }
-      setLoading(false);
-      setIsFetching(false);
+
       setError(null);
-      return;
+      setIsFetching(true);
+      if (articles.length === 0) setLoading(true);
+
+      void publicArticlesApi
+        .getAllPublishedArticles()
+        .then((allItems) => {
+          if (!active) return;
+          const computed = filterAndPaginateByYear(
+            allItems,
+            yearCe,
+            debouncedSearch,
+            sort,
+            page,
+            limit,
+          );
+          setArticles(computed.articles);
+          setPagination(computed.pagination);
+        })
+        .catch((cause) => {
+          if (!active) return;
+          setError(
+            cause instanceof Error ? cause.message : 'Unable to load articles.',
+          );
+        })
+        .finally(() => {
+          if (!active) return;
+          setLoading(false);
+          setIsFetching(false);
+        });
+
+      return () => {
+        active = false;
+      };
     }
 
-    let active = true;
+    // ── Mode B: True Server-Side Pagination (`GET /articles?page=N&limit=8`) ──
     const cached = getCachedArticlesList(apiParams);
-
     if (cached) {
-      const mapped = cached.data.map(toArticle);
-      setArticles(mapped);
+      setArticles(cached.data.map(toArticle));
       setPagination(cached.pagination);
       setLoading(false);
       setIsFetching(false);
@@ -264,47 +339,17 @@ export function usePaginatedArticles(options: UsePaginatedArticlesOptions = {}) 
 
     setError(null);
     setIsFetching(true);
-    if (articles.length === 0) {
-      setLoading(true);
-    }
+    if (articles.length === 0) setLoading(true);
 
     void publicArticlesApi
       .getArticles(apiParams)
       .then((response) => {
         if (!active) return;
-
-        let mapped = response.data.map(toArticle);
-        let nextPagination = response.pagination;
-
-        // Safeguard: if backend ignores `year` / `limit` and returns an oversized list,
-        // apply client-side filter/sort/slice so UI stays consistent.
-        if (yearCe) {
-          const allMatchYear = mapped.every(
-            (art) => !art.year || art.year === yearCe,
-          );
-          if (!allMatchYear) {
-            mapped = mapped.filter((art) => art.year === yearCe);
-          }
-        }
-
-        if (mapped.length > limit) {
-          mapped.sort((a, b) => {
-            const yrA = Number(a.year) || 0;
-            const yrB = Number(b.year) || 0;
-            return sort === 'newest' ? yrB - yrA : yrA - yrB;
-          });
-          const total = mapped.length;
-          const totalPages = Math.max(1, Math.ceil(total / limit));
-          const safePage = Math.min(Math.max(1, page), totalPages);
-          mapped = mapped.slice((safePage - 1) * limit, safePage * limit);
-          nextPagination = { page: safePage, limit, total, totalPages };
-        }
-
-        setArticles(mapped);
-        setPagination(nextPagination);
+        setArticles(response.data.map(toArticle));
+        setPagination(response.pagination);
 
         // Prefetch next page quietly so clicking Next Page feels instant
-        if (nextPagination.page < nextPagination.totalPages) {
+        if (response.pagination.page < response.pagination.totalPages) {
           publicArticlesApi.prefetchArticles({ ...apiParams, page: page + 1 });
         }
       })
@@ -323,7 +368,7 @@ export function usePaginatedArticles(options: UsePaginatedArticlesOptions = {}) 
     return () => {
       active = false;
     };
-  }, [apiEnabled, enabled, apiParams, localResult, limit, page, sort, yearCe]);
+  }, [enabled, yearCe, apiParams, debouncedSearch, sort, page, limit, reloadTick]);
 
   return {
     articles,
@@ -331,46 +376,39 @@ export function usePaginatedArticles(options: UsePaginatedArticlesOptions = {}) 
     loading,
     isFetching,
     error,
-    isApiMode: apiEnabled,
+    refetch,
   };
 }
 
 /**
- * Fetch a single article detail with instant cache/preview seeding so hero & title render immediately.
+ * Fetch a single article detail from artsgoz-backend (`GET /articles/:idOrSlug`).
+ * Seeds immediately from detail cache, router state preview, or summary cache so
+ * the cover & headline render instantaneously while HTML content loads.
  */
 export function usePublicArticleDetail(
   idOrSlug: string | undefined,
   initialPreview?: ArticleSummary,
 ) {
-  const apiEnabled = isPublicApiConfigured();
-
   const resolveInstantArticle = (): ArticleDetail | undefined => {
     if (!idOrSlug) return undefined;
 
-    if (apiEnabled) {
-      const cachedDetail = getCachedArticleDetail(idOrSlug);
-      if (cachedDetail) return toArticle(cachedDetail);
+    const cachedDetail = getCachedArticleDetail(idOrSlug);
+    if (cachedDetail) return toArticle(cachedDetail);
 
-      if (initialPreview) return initialPreview;
+    if (initialPreview) return initialPreview;
 
-      const cachedSummary = getCachedArticleSummary(idOrSlug);
-      if (cachedSummary) return toArticle(cachedSummary);
-      return undefined;
-    }
+    const cachedSummary = getCachedArticleSummary(idOrSlug);
+    if (cachedSummary) return toArticle(cachedSummary);
 
-    return getArticleDetail(idOrSlug);
+    return undefined;
   };
 
   const [article, setArticle] = useState<ArticleDetail | undefined>(() =>
     resolveInstantArticle(),
   );
-  const [loading, setLoading] = useState<boolean>(() => {
-    if (!idOrSlug) return false;
-    if (apiEnabled) {
-      return !getCachedArticleDetail(idOrSlug);
-    }
-    return false;
-  });
+  const [loading, setLoading] = useState<boolean>(() =>
+    Boolean(idOrSlug && !getCachedArticleDetail(idOrSlug)),
+  );
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -384,18 +422,6 @@ export function usePublicArticleDetail(
     let active = true;
     setError(null);
 
-    if (!apiEnabled) {
-      const syncArticle = getArticleDetail(idOrSlug);
-      setArticle(syncArticle);
-      setLoading(false);
-      void fetchArticleDetail(idOrSlug).then((full) => {
-        if (active && full) setArticle(full);
-      });
-      return () => {
-        active = false;
-      };
-    }
-
     const cachedDetail = getCachedArticleDetail(idOrSlug);
     if (cachedDetail) {
       setArticle(toArticle(cachedDetail));
@@ -403,9 +429,11 @@ export function usePublicArticleDetail(
       return;
     }
 
-    // Seed immediately with preview (title + cover) while full content streams in
+    // Show preview (cover + title) immediately while fetching full detail
     const cachedSummary = getCachedArticleSummary(idOrSlug);
-    setArticle(initialPreview ?? (cachedSummary ? toArticle(cachedSummary) : undefined));
+    setArticle(
+      initialPreview ?? (cachedSummary ? toArticle(cachedSummary) : undefined),
+    );
     setLoading(true);
 
     void publicArticlesApi
@@ -427,68 +455,98 @@ export function usePublicArticleDetail(
     return () => {
       active = false;
     };
-  }, [idOrSlug, apiEnabled]);
+  }, [idOrSlug]);
 
-  return { article, loading, error, isApiMode: apiEnabled };
+  return { article, loading, error };
 }
 
 /**
  * Lightweight related articles query for the "อ่านต่อ" (Read More) section.
- * Fetches only `limit + 1` items instead of 1000!
+ * Uses only `limit + 1` (5 items) via server-side pagination, or slices from
+ * the already-warm year cache in 0ms without triggering another network call.
  */
 export function useRelatedArticles(
   currentArticleId: string | undefined,
-  year: string | undefined,
+  currentArticleSlug: string | undefined,
   page = 1,
   limit = 4,
 ) {
-  const apiEnabled = isPublicApiConfigured();
-
   const { articles, pagination, loading } = usePaginatedArticles({
     page,
     limit: limit + 1,
-    category: year || 'all',
     sort: 'newest',
     enabled: Boolean(currentArticleId),
   });
 
   const related = useMemo(() => {
     if (!currentArticleId) return [];
-
-    if (!apiEnabled) {
-      const all = getArticlesSummaryList();
-      const sameYear = all.filter(
-        (a) => a.id !== currentArticleId && a.year === year,
-      );
-      const diffYear = all.filter(
-        (a) => a.id !== currentArticleId && a.year !== year,
-      );
-      const merged = [...sameYear, ...diffYear];
-      return merged.slice((page - 1) * limit, page * limit);
-    }
-
     return articles
       .filter(
         (a) =>
           a.id !== currentArticleId &&
-          a.slug !== currentArticleId,
+          (!currentArticleSlug || a.slug !== currentArticleSlug),
       )
       .slice(0, limit);
-  }, [apiEnabled, articles, currentArticleId, year, page, limit]);
+  }, [articles, currentArticleId, currentArticleSlug, limit]);
 
-  const totalPages = useMemo(() => {
-    if (!apiEnabled) {
-      const total = Math.max(0, getArticlesSummaryList().length - 1);
-      return Math.max(1, Math.ceil(total / limit));
-    }
-    return pagination.totalPages;
-  }, [apiEnabled, pagination.totalPages, limit]);
-
-  return { articles: related, totalPages, loading };
+  return { articles: related, totalPages: pagination.totalPages, loading };
 }
 
 /**
- * Backward-compatible hook with a safe bounded limit (default 24 instead of 1000) and caching.
+ * Loads all published articles (cached for 5 minutes) — used ONLY when the user
+ * opens the Saved Articles tab so bookmarked IDs from any year resolve accurately.
+ */
+export function useAllPublishedArticles(enabled = true) {
+  const initialCached = enabled ? getCachedAllPublishedArticles() : undefined;
+  const [articles, setArticles] = useState<ArticleSummary[]>(() =>
+    initialCached ? initialCached.map(toArticle) : [],
+  );
+  const [loading, setLoading] = useState<boolean>(
+    () => enabled && !initialCached,
+  );
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!enabled) return;
+
+    const cached = getCachedAllPublishedArticles();
+    if (cached) {
+      setArticles(cached.map(toArticle));
+      setLoading(false);
+      setError(null);
+      return;
+    }
+
+    let active = true;
+    setLoading(true);
+    setError(null);
+
+    void publicArticlesApi
+      .getAllPublishedArticles()
+      .then((items) => {
+        if (active) setArticles(items.map(toArticle));
+      })
+      .catch((cause) => {
+        if (active) {
+          setError(
+            cause instanceof Error ? cause.message : 'Unable to load articles.',
+          );
+        }
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [enabled]);
+
+  return { articles, loading, error };
+}
+
+/**
+ * Backward-compatible hook with bounded limit (default 24 instead of 1000) and caching.
  */
 export function usePublicArticles(options?: { limit?: number; enabled?: boolean }) {
   const limit = options?.limit ?? 24;

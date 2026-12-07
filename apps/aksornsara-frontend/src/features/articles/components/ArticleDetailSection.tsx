@@ -77,12 +77,12 @@ export function ArticleDetailSection() {
 
   const routerPreview = (location.state as { articleSummary?: ArticleSummary } | null)
     ?.articleSummary;
-  const targetId = id || 'art-001';
 
   const {
     article: fetchedArticle,
     loading: detailLoading,
-  } = usePublicArticleDetail(mockArticle ? undefined : targetId, routerPreview);
+    error: detailError,
+  } = usePublicArticleDetail(mockArticle ? undefined : id, routerPreview);
 
   const article = mockArticle ?? fetchedArticle;
 
@@ -156,13 +156,12 @@ export function ArticleDetailSection() {
   const [shareToast, setShareToast] = useState<string | null>(null);
   const [readMorePage, setReadMorePage] = useState(1);
 
-  // Record real view directly to backend (fire-and-forget, never re-fetch detail on error)
+  // Record real view directly to artsgoz-backend (`POST /articles/:id/views` matches UUID `id`)
   useEffect(() => {
-    const slugOrId = article?.slug || article?.id;
-    if (slugOrId && !mockArticle) {
-      void publicArticlesApi.recordView(slugOrId).catch(() => {});
+    if (article?.id && !mockArticle) {
+      void publicArticlesApi.recordView(article.id).catch(() => {});
     }
-  }, [article?.id, article?.slug, mockArticle]);
+  }, [article?.id, mockArticle]);
 
   // Lightweight paginated "อ่านต่อ" query (fetches only 5 items instead of 1000)
   const READ_MORE_PER_PAGE = 4;
@@ -172,7 +171,7 @@ export function ArticleDetailSection() {
     loading: readMoreLoading,
   } = useRelatedArticles(
     article?.id,
-    article?.year,
+    article?.slug,
     readMorePage,
     READ_MORE_PER_PAGE,
   );
@@ -255,7 +254,7 @@ export function ArticleDetailSection() {
       >
         <h2 className="text-[28px] font-bold text-[#1A1C1C] m-0">ไม่พบบทความที่คุณค้นหา</h2>
         <p className="text-[#6D6D6D] text-[16px] mt-2 mb-6 max-w-[420px]">
-          บทความนี้อาจยังไม่ได้รับการเผยแพร่ หรือ URL อาจไม่ถูกต้อง
+          {detailError || 'บทความนี้อาจยังไม่ได้รับการเผยแพร่ หรือ URL อาจไม่ถูกต้อง'}
         </p>
         <button
           type="button"
@@ -411,8 +410,8 @@ export function ArticleDetailSection() {
           )}
         </article>
 
-        {/* ── Link to Original Article on Aksornsara.com ── */}
-        {article.url && (
+        {/* ── Link to Original Article on Aksornsara.com (only for real external URLs) ── */}
+        {article.url && /^https?:\/\//.test(article.url) && (
           <div className="flex items-center justify-end w-full pt-2">
             <a
               href={article.url}
