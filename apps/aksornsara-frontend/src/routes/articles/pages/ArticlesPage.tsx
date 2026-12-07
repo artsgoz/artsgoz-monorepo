@@ -8,20 +8,21 @@ import {
   ArrowRight,
   Feather,
   Timer,
-  Bookmark,
   BookmarkX,
   Check,
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
   ArticleCard,
+  ArticleCardSkeleton,
   CategoryFilterBar,
-  MOCK_ARTICLES,
   AKSORNSARA_CATEGORIES,
-  getArticlesSummaryList,
   ArticleBannerMock,
   formatYearTag,
-  toBuddhistYear,
+  usePaginatedArticles,
+  usePublicArticles,
+  publicArticlesApi,
+  type ArticleSummary,
 } from '../../../features/articles/index.js';
 import { Footer } from '../../../components/Footer/index.js';
 import { useClickOutside } from '../../../components/Navbar/useClickOutside.js';
@@ -54,7 +55,7 @@ function SavedArticleCard({
   article,
   onUnbookmark,
 }: {
-  article: typeof MOCK_ARTICLES[0];
+  article: ArticleSummary;
   onUnbookmark: () => void;
 }) {
   const { t } = useTranslation('articles');
@@ -64,10 +65,16 @@ function SavedArticleCard({
   const yearTag = formatYearTag(article.year, article.date);
   const author = article.author.startsWith('mock.') ? t(article.author) : (article.author || 'ชมรมสาราณียกร');
   const dateStr = article.date || 'วว/ดด/ปป';
+  const routeKey = article.slug || article.id;
 
   return (
     <div
-      onClick={() => navigate(`/articles/${article.id}`)}
+      onClick={() =>
+        navigate(`/articles/${encodeURIComponent(routeKey)}`, {
+          state: { articleSummary: article },
+        })
+      }
+      onMouseEnter={() => publicArticlesApi.prefetchArticleBySlug(routeKey)}
       className="w-full max-w-[1056px] h-[280px] sm:h-[300px] md:h-[328px] rounded-[16px] relative overflow-hidden shadow-sm hover:shadow-xl transition-all duration-300 cursor-pointer group shrink-0"
       style={{
         background: 'linear-gradient(180deg, #FFFFFF 0%, #E992B4 100%)',
@@ -243,9 +250,19 @@ export default function ArticlesPage() {
     }
   };
 
+  // Only query saved pool when the Saved tab is actually active
+  const { articles: savedSourceArticles } = usePublicArticles({
+    limit: 60,
+    enabled: isSavedTab,
+  });
+
   // Filter and Sort Saved Articles
   const savedArticles = useMemo(() => {
-    let list = MOCK_ARTICLES.filter((article) => bookmarkedIds.includes(article.id));
+    let list = savedSourceArticles.filter(
+      (article) =>
+        bookmarkedIds.includes(article.id) ||
+        (article.slug ? bookmarkedIds.includes(article.slug) : false),
+    );
 
     if (savedSearchQuery.trim() !== '') {
       const query = savedSearchQuery.trim().toLowerCase();
@@ -273,7 +290,7 @@ export default function ArticlesPage() {
     }
 
     return list;
-  }, [bookmarkedIds, savedSearchQuery, savedSortBy]);
+  }, [savedSourceArticles, bookmarkedIds, savedSearchQuery, savedSortBy]);
 
   // Handler helpers to update URL params for main tab
   const handleSearchChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -330,53 +347,23 @@ export default function ArticlesPage() {
     );
   };
 
-  // Filter articles by category (year) + search query, and sort by date/year ('newest' or 'oldest')
-  const filteredArticles = useMemo(() => {
-    const allArticles = getArticlesSummaryList();
-    const list = allArticles.filter((article) => {
-      const yearTag = formatYearTag(article.year, article.date);
-      const matchesCategory =
-        selectedCategory === 'all' ||
-        selectedCategory === 'categories.all' ||
-        selectedCategory === 'ทั้งหมด' ||
-        yearTag === selectedCategory ||
-        article.year === selectedCategory ||
-        toBuddhistYear(article.year) === toBuddhistYear(selectedCategory) ||
-        article.category === selectedCategory ||
-        (article.tags && article.tags.includes(selectedCategory));
+  // Server-side paginated, cached & debounced articles query (8 per page instead of 1000)
+  const {
+    articles: currentArticles,
+    pagination,
+    loading: articlesLoading,
+    isFetching: articlesFetching,
+    error: articlesError,
+  } = usePaginatedArticles({
+    page: currentPage,
+    limit: ITEMS_PER_PAGE,
+    search: searchQuery,
+    category: selectedCategory,
+    sort: articlesSortOrder,
+    enabled: !isSavedTab,
+  });
 
-      const query = searchQuery.trim().toLowerCase();
-      const matchesSearch =
-        query === '' ||
-        article.title.toLowerCase().includes(query) ||
-        article.excerpt.toLowerCase().includes(query) ||
-        article.author.toLowerCase().includes(query) ||
-        yearTag.toLowerCase().includes(query);
-
-      return matchesCategory && matchesSearch;
-    });
-
-    return list.sort((a, b) => {
-      const yrA = Number(a.year) || 0;
-      const yrB = Number(b.year) || 0;
-      if (articlesSortOrder === 'newest') {
-        if (yrB !== yrA) return yrB - yrA;
-        return b.id.localeCompare(a.id);
-      } else {
-        if (yrA !== yrB) return yrA - yrB;
-        return a.id.localeCompare(b.id);
-      }
-    });
-  }, [searchQuery, selectedCategory, articlesSortOrder]);
-
-  const totalPages = Math.ceil(filteredArticles.length / ITEMS_PER_PAGE);
-
-  const currentArticles = useMemo(() => {
-    return filteredArticles.slice(
-      (currentPage - 1) * ITEMS_PER_PAGE,
-      currentPage * ITEMS_PER_PAGE
-    );
-  }, [filteredArticles, currentPage]);
+  const totalPages = pagination.totalPages;
 
   // ── Render Saved Items View (100% Figma Spec Matching) ──
   if (isSavedTab) {
@@ -765,16 +752,37 @@ export default function ArticlesPage() {
         </div>
 
         {/* Articles List / Grid */}
-        {currentArticles.length > 0 ? (
+        {articlesError && (
+          <div
+            role="alert"
+            className="w-full rounded-[16px] bg-[#FDE9ED] border border-[#F8BBC8] px-5 py-4 text-[#A61938] font-serif text-[15px]"
+          >
+            ไม่สามารถโหลดรายการบทความได้: {articlesError}
+          </div>
+        )}
+
+        {articlesLoading ? (
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6 w-full justify-items-center">
+            {Array.from({ length: ITEMS_PER_PAGE }).map((_, idx) => (
+              <ArticleCardSkeleton key={`art-sk-${idx}`} />
+            ))}
+          </div>
+        ) : currentArticles.length > 0 ? (
+          <div
+            className={`grid grid-cols-1 md:grid-cols-2 gap-6 w-full justify-items-center transition-opacity duration-200 ${
+              articlesFetching ? 'opacity-65' : 'opacity-100'
+            }`}
+          >
             {currentArticles.map((article) => (
               <ArticleCard
                 key={article.id}
                 id={article.id}
+                slug={article.slug}
                 title={article.title}
                 author={article.author}
                 date={article.date}
                 year={article.year}
+                excerpt={article.excerpt}
                 category={article.category}
                 imageUrl={article.imageUrl}
                 onBookmarkChange={(id, bookmarked) => {

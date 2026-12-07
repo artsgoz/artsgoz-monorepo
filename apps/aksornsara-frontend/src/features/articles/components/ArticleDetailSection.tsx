@@ -1,19 +1,21 @@
 import { useState, useMemo, useEffect } from 'react';
-import { useParams, useNavigate, useSearchParams } from 'react-router';
+import { useParams, useNavigate, useSearchParams, useLocation } from 'react-router';
 import { ArrowLeft, Bookmark, ExternalLink, Clock, Share2, Check } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { Pagination } from '@artsgoz/design-system';
 import {
-  getArticleDetail,
-  fetchArticleDetail,
   formatYearTag,
-  ARTICLES_SUMMARY,
   ArticleBannerMock,
   saveMockArticleToSession,
   isPubliclyPublished,
 } from '../constants.js';
-import { ArticleCard } from './ArticleCard.js';
+import { ArticleCard, ArticleCardSkeleton } from './ArticleCard.js';
 import { publicArticlesApi } from '../services/apiClient.js';
+import {
+  usePublicArticleDetail,
+  useRelatedArticles,
+} from '../hooks/usePublicArticles.js';
+import type { ArticleDetail, ArticleSummary } from '../types.js';
 
 function setOrCreateMetaTag(attributeName: 'name' | 'property', attributeValue: string, content: string) {
   if (typeof document === 'undefined') return;
@@ -41,56 +43,55 @@ export function ArticleDetailSection() {
   const { t } = useTranslation('articles');
   const { id } = useParams<{ id: string }>();
   const [searchParams] = useSearchParams();
+  const location = useLocation();
   const navigate = useNavigate();
 
-  // Scroll to top on id change / mount (F-DTL-002, F-NAV-003)
+  // Scroll to top and reset Read More pagination on id change / mount (F-DTL-002, F-NAV-003)
   useEffect(() => {
     window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
+    setReadMorePage(1);
   }, [id]);
 
-  const [article, setArticle] = useState(() => {
-    // If mock data is passed in URL query param from backoffice, ingest and return
+  // Support mock preview passed via URL query param from backoffice
+  const mockArticle = useMemo<ArticleDetail | undefined>(() => {
     const mockDataStr = searchParams.get('mock');
-    if (mockDataStr) {
-      try {
-        const parsed = JSON.parse(decodeURIComponent(mockDataStr));
-        if (parsed && parsed.id) {
-          if (!isPubliclyPublished(parsed)) {
-            return undefined; // Scheduled in future (F-DTL-024)
-          }
-          saveMockArticleToSession(parsed);
-          return {
-            ...parsed,
-            imageUrl: parsed.imageUrl || parsed.coverImage || ArticleBannerMock,
-            href: `/articles/${parsed.slug || parsed.id}`,
-          };
+    if (!mockDataStr) return undefined;
+    try {
+      const parsed = JSON.parse(decodeURIComponent(mockDataStr));
+      if (parsed && parsed.id) {
+        if (!isPubliclyPublished(parsed)) {
+          return undefined;
         }
-      } catch (err) {
-        console.warn('Failed to parse mock article from URL', err);
+        saveMockArticleToSession(parsed);
+        return {
+          ...parsed,
+          imageUrl: parsed.imageUrl || parsed.coverImage || ArticleBannerMock,
+          href: `/articles/${parsed.slug || parsed.id}`,
+        };
       }
+    } catch (err) {
+      console.warn('Failed to parse mock article from URL', err);
     }
-    const targetId = id || 'art-001';
-    return getArticleDetail(targetId);
-  });
+    return undefined;
+  }, [searchParams]);
 
-  // Fetch full rich content asynchronously if lazy-loaded
-  useEffect(() => {
-    let cancelled = false;
-    const targetId = id || 'art-001';
-    fetchArticleDetail(targetId).then((full) => {
-      if (!cancelled && full) {
-        setArticle(full);
-      }
-    });
-    return () => {
-      cancelled = true;
-    };
-  }, [id]);
+  const routerPreview = (location.state as { articleSummary?: ArticleSummary } | null)
+    ?.articleSummary;
+  const targetId = id || 'art-001';
+
+  const {
+    article: fetchedArticle,
+    loading: detailLoading,
+  } = usePublicArticleDetail(mockArticle ? undefined : targetId, routerPreview);
+
+  const article = mockArticle ?? fetchedArticle;
 
   // Dynamic SEO & Head Tags Updater (F-SEO-003..007, F-SEO-012)
   useEffect(() => {
     if (!article) {
-      document.title = 'ไม่พบบทความ | Aksorn Sara';
+      if (!detailLoading) {
+        document.title = 'ไม่พบบทความ | Aksorn Sara';
+      }
       return;
     }
 
@@ -134,50 +135,46 @@ export function ArticleDetailSection() {
         canonicalLink.remove();
       }
     };
-  }, [article]);
+  }, [article, detailLoading]);
 
-  const [isBookmarked, setIsBookmarked] = useState(() => {
+  const [isBookmarked, setIsBookmarked] = useState(false);
+
+  useEffect(() => {
     try {
       const saved = localStorage.getItem('bookmarked_articles');
       if (saved && article?.id) {
         const ids = JSON.parse(saved) as string[];
-        return ids.includes(article.id);
+        setIsBookmarked(ids.includes(article.id));
+        return;
       }
     } catch (e) {
       console.error('Failed to parse bookmarked_articles', e);
     }
-    return false;
-  });
+    setIsBookmarked(false);
+  }, [article?.id]);
 
   const [shareToast, setShareToast] = useState<string | null>(null);
   const [readMorePage, setReadMorePage] = useState(1);
 
-  // Record real view directly to backend and analytics
+  // Record real view directly to backend (fire-and-forget, never re-fetch detail on error)
   useEffect(() => {
-    if (article?.id) {
-      publicArticlesApi.recordView(article.id).catch(() => {
-        publicArticlesApi.getArticleBySlug(article.id).catch(() => {});
-      });
+    const slugOrId = article?.slug || article?.id;
+    if (slugOrId && !mockArticle) {
+      void publicArticlesApi.recordView(slugOrId).catch(() => {});
     }
-  }, [article?.id]);
+  }, [article?.id, article?.slug, mockArticle]);
 
-  // Other articles for "อ่านต่อ" (prefer articles from the same year)
-  const otherArticles = useMemo(() => {
-    if (!article) return [];
-    const sameYear = ARTICLES_SUMMARY.filter(
-      (a) => a.id !== article.id && a.year === article.year
-    );
-    const diffYear = ARTICLES_SUMMARY.filter(
-      (a) => a.id !== article.id && a.year !== article.year
-    );
-    return [...sameYear, ...diffYear];
-  }, [article]);
-
+  // Lightweight paginated "อ่านต่อ" query (fetches only 5 items instead of 1000)
   const READ_MORE_PER_PAGE = 4;
-  const totalReadMorePages = Math.ceil(otherArticles.length / READ_MORE_PER_PAGE);
-  const currentReadMoreArticles = otherArticles.slice(
-    (readMorePage - 1) * READ_MORE_PER_PAGE,
-    readMorePage * READ_MORE_PER_PAGE
+  const {
+    articles: currentReadMoreArticles,
+    totalPages: totalReadMorePages,
+    loading: readMoreLoading,
+  } = useRelatedArticles(
+    article?.id,
+    article?.year,
+    readMorePage,
+    READ_MORE_PER_PAGE,
   );
 
   const handleBookmarkToggle = () => {
@@ -227,6 +224,28 @@ export function ArticleDetailSection() {
       setTimeout(() => setShareToast(null), 3000);
     }
   };
+
+  if (!article && detailLoading) {
+    return (
+      <div className="w-full bg-white">
+        <div className="max-w-[1080px] mx-auto px-4 sm:px-6 py-8 md:py-14 flex flex-col gap-8 animate-pulse">
+          <div className="h-5 w-40 rounded bg-gray-200" />
+          <div className="w-full max-w-[520px] h-[360px] mx-auto rounded-[20px] bg-gray-200" />
+          <div className="flex flex-col gap-3 border-b border-gray-100 pb-6">
+            <div className="h-9 w-3/4 rounded bg-gray-200" />
+            <div className="h-6 w-24 rounded-[11px] bg-pink-100/80" />
+            <div className="h-4 w-1/2 rounded bg-gray-200" />
+          </div>
+          <div className="flex flex-col gap-3">
+            <div className="h-4 w-full rounded bg-gray-200" />
+            <div className="h-4 w-11/12 rounded bg-gray-200" />
+            <div className="h-4 w-5/6 rounded bg-gray-200" />
+            <div className="h-4 w-full rounded bg-gray-200" />
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   if (!article) {
     return (
@@ -377,6 +396,14 @@ export function ArticleDetailSection() {
                 {paragraph}
               </p>
             ))
+          ) : detailLoading ? (
+            <div className="flex flex-col gap-3 py-2 animate-pulse">
+              <div className="h-4 w-full rounded bg-gray-200" />
+              <div className="h-4 w-11/12 rounded bg-gray-200" />
+              <div className="h-4 w-5/6 rounded bg-gray-200" />
+              <div className="h-4 w-full rounded bg-gray-200 mt-2" />
+              <div className="h-4 w-4/5 rounded bg-gray-200" />
+            </div>
           ) : (
             <p className="indent-8 text-justify break-words">
               {article.excerpt}
@@ -423,19 +450,25 @@ export function ArticleDetailSection() {
 
           {/* 4 Cards Grid */}
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5 w-full">
-            {currentReadMoreArticles.map((a) => (
-              <ArticleCard
-                key={a.id}
-                id={a.id}
-                title={a.title}
-                author={a.author}
-                date={a.date}
-                year={a.year}
-                category={a.category}
-                imageUrl={a.imageUrl}
-                compact={true}
-              />
-            ))}
+            {readMoreLoading
+              ? Array.from({ length: READ_MORE_PER_PAGE }).map((_, idx) => (
+                  <ArticleCardSkeleton key={`rm-sk-${idx}`} compact={true} />
+                ))
+              : currentReadMoreArticles.map((a) => (
+                  <ArticleCard
+                    key={a.id}
+                    id={a.id}
+                    slug={a.slug}
+                    title={a.title}
+                    author={a.author}
+                    date={a.date}
+                    year={a.year}
+                    excerpt={a.excerpt}
+                    category={a.category}
+                    imageUrl={a.imageUrl}
+                    compact={true}
+                  />
+                ))}
           </div>
 
           {/* Pagination for "อ่านต่อ" */}

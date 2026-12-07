@@ -303,7 +303,7 @@ export const getArticleDetail = (idOrSlug: string): ArticleDetail | undefined =>
 
   // 2. Check static details cache if already loaded in memory
   if (detailsCache) {
-    let article = detailsCache[idOrSlug];
+    let article: ArticleDetail | undefined = detailsCache[idOrSlug];
     if (!article) {
       article = Object.values(detailsCache).find(
         (a) =>
