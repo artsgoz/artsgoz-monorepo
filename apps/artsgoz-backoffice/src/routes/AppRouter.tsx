@@ -84,13 +84,13 @@ const router = createBrowserRouter([
     path: PATHS.AKSORNSARA_SETTINGS,
     element: <AccountSettingsPage />,
   },
-  // Legacy /saraniyakorn route aliases redirecting to /aksornsara
+  // Legacy /saraneeyakorn route aliases redirecting to /aksornsara
   {
-    path: '/saraniyakorn',
+    path: '/saraneeyakorn',
     element: <Navigate to={PATHS.AKSORNSARA} replace />,
   },
   {
-    path: '/saraniyakorn/*',
+    path: '/saraneeyakorn/*',
     element: <Navigate to={PATHS.AKSORNSARA} replace />,
   },
 ]);

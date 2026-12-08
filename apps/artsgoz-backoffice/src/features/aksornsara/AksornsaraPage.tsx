@@ -244,13 +244,10 @@ export function AksornsaraPage() {
 
   return (
     <AksornsaraLayout showBackButton={false} searchValue={search} onSearchChange={setSearch}>
-      <div className="w-full flex flex-col gap-8" style={{ maxWidth: 1100 }}>
+      <div className="w-full flex flex-col gap-8" style={{ maxWidth: 1200 }}>
 
         {/* ── Dashboard Header ── */}
-        <div
-          className="flex flex-wrap items-center justify-between gap-4 w-full"
-          style={{ maxWidth: 956 }}
-        >
+        <div className="flex flex-wrap items-center justify-between gap-4 w-full">
           <div>
             <h1 className="font-bold text-[#1A1C1C] text-[32px] md:text-[44px] leading-tight m-0 font-serif">
               Dashboard Overview
@@ -332,7 +329,6 @@ export function AksornsaraPage() {
             <div
               className="bg-white rounded-[12px] w-full border border-gray-100 shadow-xs"
               style={{
-                maxWidth: 680,
                 padding: '24px 24px 28px',
               }}
             >
@@ -467,10 +463,7 @@ export function AksornsaraPage() {
             </div>
 
             {/* Top Performing Articles Table */}
-            <div
-              className="bg-white rounded-[12px] overflow-hidden border border-gray-100 shadow-xs w-full"
-              style={{ maxWidth: 680 }}
-            >
+            <div className="bg-white rounded-[12px] overflow-hidden border border-gray-100 shadow-xs w-full">
               {/* Table top bar */}
               <div
                 className="flex items-center justify-between px-6 py-4 border-b border-gray-100"
@@ -663,5 +656,5 @@ export function AksornsaraPage() {
   );
 }
 
-export { AksornsaraPage as SaraniyakornPage };
+export { AksornsaraPage as SaraneeyakornPage };
 export default AksornsaraPage;

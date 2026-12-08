@@ -43,7 +43,7 @@
     }
   },
   "articles": {
-    "section_title": "Articles from Saraniyakorn Club",
+    "section_title": "Articles from Saraneeyakorn Club",
     "section_desc": "Latest news, articles, and events from within the Faculty",
     "view_all": "View All Articles",
     "drag": "drag",
@@ -52,7 +52,7 @@
       "art01": {
         "title": "Welcome to Arts GOZ Student Portal",
         "excerpt": "Discover how the new GOZ student portal simplifies your academic and daily life at Faculty of Arts, Chula.",
-        "author": "Saraniyakorn Team",
+        "author": "Saraneeyakorn Team",
         "category": "Announcement",
         "content_0": "We are proud to introduce the new Arts GOZ Student Portal. This platform is designed to be the central hub for all student services, academic tracking, and public relations.",
         "content_1": "You can now easily track your curriculum progress, submit course petitions, download important documents, and keep up with campus events through our integrated calendar.",
@@ -97,7 +97,7 @@
       "art06": {
         "title": "Behind the Scenes of the Arts Open House 2026",
         "excerpt": "Exclusive interviews with the student organizers who made this year's Open House a huge success.",
-        "author": "Saraniyakorn Reporter",
+        "author": "Saraneeyakorn Reporter",
         "category": "Campus Life",
         "content_0": "This year's Arts Open House attracted thousands of high school students. The event showcased the diversity of our majors and active student clubs.",
         "content_1": "Organizers spent months planning interactive booths, campus tours, and mock classes to give prospective students a taste of life at Arts Chula.",
@@ -205,8 +205,8 @@
       "curriculum_desc": "Curriculum information and study plans for the Faculty of Arts",
       "internship_review_title": "Internship Reviews",
       "internship_review_desc": "Read internship experience reviews from senior Faculty of Arts students",
-      "articles_title": "Articles from Saraniyakorn Club",
-      "articles_desc": "Articles and knowledge from Saraniyakorn Club, Faculty of Arts",
+      "articles_title": "Articles from Saraneeyakorn Club",
+      "articles_desc": "Articles and knowledge from Saraneeyakorn Club, Faculty of Arts",
       "clubs_title": "Faculty of Arts Clubs",
       "clubs_desc": "Get to know and join clubs at the Faculty of Arts",
       "saved_title": "Saved Items",
@@ -319,7 +319,7 @@
       "complaint_link": "File a Complaint",
       "activities_title": "Activities",
       "news_link": "News / Events",
-      "articles_link": "Saraniyakorn Articles",
+      "articles_link": "Saraneeyakorn Articles",
       "clubs_link": "Faculty of Arts Clubs",
       "website_title": "About the Website",
       "privacy_link": "Terms & Privacy Policy",

@@ -9,7 +9,7 @@ export const AKSORNSARA_CATEGORIES = [
   'categories.festival',
 ];
 
-export const SARANIYAKORN_CATEGORIES = AKSORNSARA_CATEGORIES;
+export const SARANEEYAKORN_CATEGORIES = AKSORNSARA_CATEGORIES;
 
 export const MOCK_ARTICLES: Article[] = [
   {
