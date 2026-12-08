@@ -1,4 +1,11 @@
-import { useState, useRef, useEffect, ChangeEvent, DragEvent } from 'react';
+import {
+  useState,
+  useRef,
+  useEffect,
+  useCallback,
+  ChangeEvent,
+  DragEvent,
+} from 'react';
 import { useNavigate, useSearchParams } from 'react-router';
 import {
   ChevronLeft,
@@ -12,11 +19,31 @@ import {
   Calendar,
   Clock,
   ExternalLink,
+  AlertCircle,
+  Loader2,
 } from 'lucide-react';
 import { AksornsaraLayout } from './AksornsaraLayout';
 import { TiptapEditor } from './components/TiptapEditor';
-import { articlesService } from './services/articlesService';
-import { aksornsaraApi } from './services/apiClient';
+import {
+  articlesService,
+  BackofficeArticle,
+} from './services/articlesService';
+import {
+  aksornsaraApi,
+  ApiHttpError,
+  getPublicArticleUrl,
+} from './services/apiClient';
+
+const MAX_COVER_IMAGE_BYTES = 15 * 1024 * 1024; // 15MB (matches artsgoz-backend)
+
+const BASE_CATEGORIES = [
+  { id: '2569', name: 'ปี 2569', checked: false },
+  { id: '2568', name: 'ปี 2568', checked: false },
+  { id: '2567', name: 'ปี 2567', checked: false },
+  { id: '2566', name: 'ปี 2566', checked: false },
+  { id: '2565', name: 'ปี 2565', checked: false },
+  { id: '2564', name: 'ปี 2564', checked: false },
+];
 
 const toBuddhistYear = (yearStr?: string | number): string => {
   if (!yearStr) return '';
@@ -50,6 +77,84 @@ const formatYearTag = (year?: string | number, fallbackDate?: string): string =>
   return 'ปี 2569';
 };
 
+const formatDateTimeLocal = (iso?: string | null): string => {
+  if (!iso) return '';
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return '';
+  const yr = d.getFullYear();
+  const mo = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  const hr = String(d.getHours()).padStart(2, '0');
+  const min = String(d.getMinutes()).padStart(2, '0');
+  return `${yr}-${mo}-${day}T${hr}:${min}`;
+};
+
+const formatThaiDisplayDate = (iso?: string | null): string => {
+  const d = iso ? new Date(iso) : new Date();
+  const target = Number.isNaN(d.getTime()) ? new Date() : d;
+  const day = String(target.getDate()).padStart(2, '0');
+  const month = String(target.getMonth() + 1).padStart(2, '0');
+  const yr = target.getFullYear() + 543;
+  const hours = String(target.getHours()).padStart(2, '0');
+  const mins = String(target.getMinutes()).padStart(2, '0');
+  return `${day}/${month}/${yr} , ${hours}:${mins}`;
+};
+
+const buildCategoriesState = (
+  article?: BackofficeArticle,
+): { id: string; name: string; checked: boolean }[] => {
+  const base = BASE_CATEGORIES.map((c) => ({ ...c }));
+  if (!article) return base;
+
+  const initialYear = article.year ? formatYearTag(article.year) : null;
+  const initialCats =
+    article.categories && article.categories.length > 0
+      ? article.categories
+      : article.category
+        ? [article.category]
+        : [];
+  const normalized = initialCats.map((c) => {
+    const be = toBuddhistYear(c);
+    if (be && /^ปี\s*\d+$|^\d{4}$/.test(c.trim())) {
+      return `ปี ${be}`;
+    }
+    return c.trim();
+  });
+  const set = new Set(normalized.filter(Boolean));
+  if (initialYear && set.size === 0) set.add(initialYear);
+
+  if (set.size > 0) {
+    const mapped = base.map((c) => ({ ...c, checked: set.has(c.name) }));
+    const customCats = Array.from(set)
+      .filter((c) => !base.some((b) => b.name === c))
+      .map((c) => ({ id: `cat-${c}`, name: c, checked: true }));
+    return [...mapped, ...customCats];
+  }
+  return base;
+};
+
+const formatApiError = (err: unknown, fallback: string): string => {
+  if (err instanceof ApiHttpError) {
+    if (err.status === 409) {
+      return 'URL Slug นี้ถูกใช้งานแล้ว กรุณาเปลี่ยนเป็นชื่ออื่น';
+    }
+    if (err.status === 403) {
+      return 'คุณไม่มีสิทธิ์แก้ไขหรือเปลี่ยนสถานะบทความนี้';
+    }
+    if (err.status === 404) {
+      return 'ไม่พบบทความนี้ในระบบ (อาจถูกลบไปแล้ว)';
+    }
+    if (err.status === 401) {
+      return 'เซสชันหมดอายุ กรุณาเข้าสู่ระบบใหม่อีกครั้ง';
+    }
+    return err.message || fallback;
+  }
+  if (err instanceof Error && err.message) {
+    return err.message;
+  }
+  return fallback;
+};
+
 export function CreateArticlePage() {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
@@ -58,140 +163,301 @@ export function CreateArticlePage() {
   // Mode: 'edit' or 'preview'
   const [mode, setMode] = useState<'edit' | 'preview'>('edit');
 
-  // Confirmation Modal
+  // Confirmation Modals
   const [showPublishModal, setShowPublishModal] = useState(false);
+  const [showUnpublishModal, setShowUnpublishModal] = useState(false);
 
-  // Success Toast state
-  const [toastMessage, setToastMessage] = useState<string | null>(null);
+  // Toast state (success / error)
+  const [toast, setToast] = useState<{
+    message: string;
+    type: 'success' | 'error';
+  } | null>(null);
+  const toastTimerRef = useRef<number | null>(null);
 
-  const initialArticle = editId ? articlesService.getById(editId) : undefined;
+  // Initial article from in-memory cache (if navigated from list)
+  const cachedArticle = editId ? articlesService.getById(editId) : undefined;
 
-  // Form Fields initialized from article or blank
-  const [title, setTitle] = useState(
-    () => initialArticle?.title || ''
+  // Fetch / Loading / Saving states
+  const [isLoadingArticle, setIsLoadingArticle] = useState(
+    () => Boolean(editId && !cachedArticle),
   );
+  const [loadError, setLoadError] = useState<{
+    title: string;
+    detail: string;
+  } | null>(null);
+  const [reloadTick, setReloadTick] = useState(0);
+  const [isSaving, setIsSaving] = useState<
+    'draft' | 'publish' | 'unpublish' | null
+  >(null);
+  const [isUploadingCover, setIsUploadingCover] = useState(false);
+  const [isUploadingEditorImage, setIsUploadingEditorImage] = useState(false);
+
+  // Track persisted article status & publishedAt
+  const [articleStatus, setArticleStatus] = useState<
+    BackofficeArticle['status']
+  >(() => cachedArticle?.status || 'ร่างบทความ');
+  const [originalPublishedAt, setOriginalPublishedAt] = useState<string | null>(
+    () => cachedArticle?.publishedAt || null,
+  );
+
+  // Dirty tracking so we don't clobber edits or falsely prompt beforeunload
+  const [isDirty, setIsDirty] = useState(false);
+  const isDirtyRef = useRef(false);
+  const markDirty = useCallback(() => {
+    isDirtyRef.current = true;
+    setIsDirty(true);
+  }, []);
+
+  // Form Fields initialized from cached article or blank
+  const [title, setTitle] = useState(() => cachedArticle?.title || '');
   const [content, setContent] = useState(
-    () => initialArticle?.contentHtml || (initialArticle ? `<p>${initialArticle.excerpt}</p>` : '')
+    () =>
+      cachedArticle?.contentHtml ||
+      (cachedArticle?.excerpt ? `<p>${cachedArticle.excerpt}</p>` : ''),
   );
-
-  const [author, setAuthor] = useState(() => initialArticle?.author || '');
-  const [proofreader, setProofreader] = useState(() => initialArticle?.proofreader || '');
-  const [illustrator, setIllustrator] = useState(() => initialArticle?.illustrator || '');
-  const [year, setYear] = useState(() => initialArticle?.year || '2569');
+  const [author, setAuthor] = useState(() => cachedArticle?.author || '');
+  const [proofreader, setProofreader] = useState(
+    () => cachedArticle?.proofreader || '',
+  );
+  const [illustrator, setIllustrator] = useState(
+    () => cachedArticle?.illustrator || '',
+  );
+  const [year, setYear] = useState(
+    () =>
+      toBuddhistYear(cachedArticle?.year || cachedArticle?.publishedAt) ||
+      '2569',
+  );
 
   // References (รายการอ้างอิง)
   const [references, setReferences] = useState<string[]>(
-    () => initialArticle?.references || []
+    () => cachedArticle?.references || [],
   );
   const [referenceInput, setReferenceInput] = useState('');
 
   // Cover Image
   const [coverImage, setCoverImage] = useState<string | null>(
-    () => initialArticle?.coverImage || initialArticle?.imageUrl || null
+    () => cachedArticle?.coverImage || cachedArticle?.imageUrl || null,
   );
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   // Sidebar Settings
-  const [visibility, setVisibility] = useState(() => initialArticle?.visibility || 'สาธารณะ');
-  const [scheduleType, setScheduleType] = useState<'immediate' | 'scheduled'>(() => {
-    if (initialArticle?.publishedAt) {
-      const pubTime = new Date(initialArticle.publishedAt).getTime();
-      if (!isNaN(pubTime) && pubTime > Date.now()) return 'scheduled';
-    }
-    return 'immediate';
-  });
-  const [scheduledDateTime, setScheduledDateTime] = useState(() => {
-    if (initialArticle?.publishedAt) {
-      try {
-        const d = new Date(initialArticle.publishedAt);
-        if (!isNaN(d.getTime())) {
-          return d.toISOString().slice(0, 16);
-        }
-      } catch {}
-    }
-    return '';
-  });
-  const [publishDate] = useState(() => {
-    const now = new Date();
-    const day = String(now.getDate()).padStart(2, '0');
-    const month = String(now.getMonth() + 1).padStart(2, '0');
-    const yr = now.getFullYear() + 543;
-    const hours = String(now.getHours()).padStart(2, '0');
-    const mins = String(now.getMinutes()).padStart(2, '0');
-    return `${day}/${month}/${yr} , ${hours}:${mins}`;
-  });
+  const [visibility, setVisibility] = useState<'สาธารณะ' | 'ส่วนตัว'>(
+    () => cachedArticle?.visibility || 'สาธารณะ',
+  );
+  const [scheduleType, setScheduleType] = useState<'immediate' | 'scheduled'>(
+    () => {
+      if (cachedArticle?.publishedAt) {
+        const pubTime = new Date(cachedArticle.publishedAt).getTime();
+        if (!Number.isNaN(pubTime) && pubTime > Date.now()) return 'scheduled';
+      }
+      return 'immediate';
+    },
+  );
+  const [scheduledDateTime, setScheduledDateTime] = useState(() =>
+    formatDateTimeLocal(cachedArticle?.publishedAt),
+  );
+  const publishDateDisplay = formatThaiDisplayDate(originalPublishedAt);
 
-  // Categories (Initialized with publication years)
-  const [categories, setCategories] = useState<{ id: string; name: string; checked: boolean }[]>(() => {
-    const base = [
-      { id: '2569', name: 'ปี 2569', checked: false },
-      { id: '2568', name: 'ปี 2568', checked: false },
-      { id: '2567', name: 'ปี 2567', checked: false },
-      { id: '2566', name: 'ปี 2566', checked: false },
-      { id: '2565', name: 'ปี 2565', checked: false },
-      { id: '2564', name: 'ปี 2564', checked: false },
-    ];
-    const initialYear = initialArticle?.year ? formatYearTag(initialArticle.year) : null;
-    const initialCats = initialArticle?.categories || (initialArticle?.category ? [initialArticle.category] : []);
-    const set = new Set(initialCats.map((c) => formatYearTag(c)));
-    if (initialYear) set.add(initialYear);
-
-    if (set.size > 0) {
-      const mapped = base.map((c) => ({ ...c, checked: set.has(c.name) }));
-      const customCats = Array.from(set)
-        .filter((c) => !base.some((b) => b.name === c))
-        .map((c) => ({ id: `cat-${c}`, name: c, checked: true }));
-      return [...mapped, ...customCats];
-    }
-    return base;
-  });
+  // Categories
+  const [categories, setCategories] = useState<
+    { id: string; name: string; checked: boolean }[]
+  >(() => buildCategoriesState(cachedArticle));
   const [newCatName, setNewCatName] = useState('');
   const [showAddCatInput, setShowAddCatInput] = useState(false);
 
   // Tags
-  const [tags, setTags] = useState<string[]>(
-    () => initialArticle?.tags || []
-  );
+  const [tags, setTags] = useState<string[]>(() => cachedArticle?.tags || []);
   const [tagInput, setTagInput] = useState('');
 
   // SEO Settings
-  const [slug, setSlug] = useState(() => initialArticle?.slug || initialArticle?.id || '');
-  const [metaDesc, setMetaDesc] = useState(() => initialArticle?.metaDescription || initialArticle?.excerpt || '');
+  const [slug, setSlug] = useState(() => cachedArticle?.slug || '');
+  const [metaDesc, setMetaDesc] = useState(
+    () => cachedArticle?.metaDescription || cachedArticle?.excerpt || '',
+  );
 
   // Drag and Drop Cover Image State
   const [isDragging, setIsDragging] = useState(false);
 
-  // Focus trap ref for publish modal
+  // Focus trap ref for confirmation modal
   const modalRef = useRef<HTMLDivElement>(null);
 
-  const showToast = (msg: string) => {
-    setToastMessage(msg);
-    setTimeout(() => setToastMessage(null), 3000);
-  };
+  const isEditingPublished = Boolean(editId && articleStatus === 'เผยแพร่แล้ว');
+  const isBusy = Boolean(
+    isSaving || isUploadingCover || isUploadingEditorImage,
+  );
 
-  // Prevent accidental leave when form is dirty
+  const showToast = useCallback(
+    (message: string, type: 'success' | 'error' = 'success') => {
+      if (toastTimerRef.current) {
+        window.clearTimeout(toastTimerRef.current);
+      }
+      setToast({ message, type });
+      toastTimerRef.current = window.setTimeout(() => {
+        setToast(null);
+      }, type === 'error' ? 4500 : 3000);
+    },
+    [],
+  );
+
+  useEffect(() => {
+    return () => {
+      if (toastTimerRef.current) {
+        window.clearTimeout(toastTimerRef.current);
+      }
+    };
+  }, []);
+
+  const applyArticleToForm = useCallback((article: BackofficeArticle) => {
+    setTitle(article.title || '');
+    setContent(
+      article.contentHtml || (article.excerpt ? `<p>${article.excerpt}</p>` : ''),
+    );
+    setAuthor(article.author || '');
+    setProofreader(article.proofreader || '');
+    setIllustrator(article.illustrator || '');
+    setYear(toBuddhistYear(article.year || article.publishedAt) || '2569');
+    setReferences(Array.isArray(article.references) ? article.references : []);
+    setCoverImage(article.coverImage || article.imageUrl || null);
+    setVisibility(article.visibility || 'สาธารณะ');
+    setArticleStatus(article.status || 'ร่างบทความ');
+    setOriginalPublishedAt(article.publishedAt || null);
+
+    if (article.publishedAt) {
+      const pubTime = new Date(article.publishedAt).getTime();
+      setScheduleType(
+        !Number.isNaN(pubTime) && pubTime > Date.now()
+          ? 'scheduled'
+          : 'immediate',
+      );
+      setScheduledDateTime(formatDateTimeLocal(article.publishedAt));
+    } else {
+      setScheduleType('immediate');
+      setScheduledDateTime('');
+    }
+
+    setCategories(buildCategoriesState(article));
+    setTags(Array.isArray(article.tags) ? article.tags : []);
+    setSlug(article.slug || '');
+    setMetaDesc(article.metaDescription || article.excerpt || '');
+    isDirtyRef.current = false;
+    setIsDirty(false);
+  }, []);
+
+  const resetBlankForm = useCallback(() => {
+    setTitle('');
+    setContent('');
+    setAuthor('');
+    setProofreader('');
+    setIllustrator('');
+    setYear('2569');
+    setReferences([]);
+    setReferenceInput('');
+    setCoverImage(null);
+    setVisibility('สาธารณะ');
+    setArticleStatus('ร่างบทความ');
+    setOriginalPublishedAt(null);
+    setScheduleType('immediate');
+    setScheduledDateTime('');
+    setCategories(buildCategoriesState());
+    setTags([]);
+    setTagInput('');
+    setSlug('');
+    setMetaDesc('');
+    isDirtyRef.current = false;
+    setIsDirty(false);
+  }, []);
+
+  // Load full article from real backend via GET /admin/articles/:id
+  useEffect(() => {
+    let cancelled = false;
+
+    if (!editId) {
+      setLoadError(null);
+      setIsLoadingArticle(false);
+      resetBlankForm();
+      return;
+    }
+
+    const cached = articlesService.getById(editId);
+    if (cached) {
+      applyArticleToForm(cached);
+      setIsLoadingArticle(false);
+    } else {
+      setIsLoadingArticle(true);
+    }
+    setLoadError(null);
+
+    void articlesService
+      .fetchById(editId)
+      .then((fresh) => {
+        if (cancelled) return;
+        if (!isDirtyRef.current) {
+          applyArticleToForm(fresh);
+        } else {
+          setArticleStatus(fresh.status);
+          setOriginalPublishedAt(fresh.publishedAt || null);
+        }
+        setLoadError(null);
+      })
+      .catch((err) => {
+        if (cancelled) return;
+        if (!cached) {
+          if (err instanceof ApiHttpError && err.status === 404) {
+            setLoadError({
+              title: 'ไม่พบบทความ',
+              detail: 'บทความนี้อาจถูกลบไปแล้ว หรือรหัสบทความไม่ถูกต้อง',
+            });
+          } else {
+            setLoadError({
+              title: 'ไม่สามารถโหลดข้อมูลบทความได้',
+              detail: formatApiError(
+                err,
+                'กรุณาตรวจสอบการเชื่อมต่อ Backend แล้วลองใหม่อีกครั้ง',
+              ),
+            });
+          }
+        } else {
+          showToast(
+            `แสดงข้อมูลล่าสุดจากแคช (${formatApiError(err, 'เชื่อมต่อระบบไม่ได้')})`,
+            'error',
+          );
+        }
+      })
+      .finally(() => {
+        if (!cancelled) {
+          setIsLoadingArticle(false);
+        }
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [editId, reloadTick, applyArticleToForm, resetBlankForm, showToast]);
+
+  // Prevent accidental leave when form has unsaved edits
   useEffect(() => {
     const handleBeforeUnload = (e: BeforeUnloadEvent) => {
-      if (title.trim() || content.trim()) {
+      if (isDirty && !isSaving) {
         e.preventDefault();
         e.returnValue = '';
       }
     };
     window.addEventListener('beforeunload', handleBeforeUnload);
     return () => window.removeEventListener('beforeunload', handleBeforeUnload);
-  }, [title, content]);
+  }, [isDirty, isSaving]);
 
   // Modal focus trap & Escape key handler (E2E-007)
   useEffect(() => {
-    if (!showPublishModal) return;
+    if (!showPublishModal && !showUnpublishModal) return;
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         setShowPublishModal(false);
+        setShowUnpublishModal(false);
         return;
       }
       if (e.key === 'Tab' && modalRef.current) {
         const focusable = modalRef.current.querySelectorAll<HTMLElement>(
-          'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])'
+          'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])',
         );
         if (focusable.length === 0) return;
         const first = focusable[0];
@@ -207,27 +473,39 @@ export function CreateArticlePage() {
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [showPublishModal]);
+  }, [showPublishModal, showUnpublishModal]);
+
+  const uploadCoverFile = async (file: File) => {
+    if (!file.type.startsWith('image/')) {
+      showToast('กรุณาเลือกไฟล์รูปภาพเท่านั้น', 'error');
+      return;
+    }
+    if (file.size > MAX_COVER_IMAGE_BYTES) {
+      showToast('รูปภาพหน้าปกใหญ่เกิน 15MB กรุณาย่อขนาดก่อนอัปโหลด', 'error');
+      return;
+    }
+
+    setIsUploadingCover(true);
+    try {
+      const res = await aksornsaraApi.uploadMedia(file);
+      setCoverImage(res.url);
+      markDirty();
+      showToast('อัปโหลดรูปภาพหน้าปกเรียบร้อยแล้ว');
+    } catch (err) {
+      showToast(
+        formatApiError(err, 'อัปโหลดรูปภาพหน้าปกไม่สำเร็จ กรุณาลองใหม่อีกครั้ง'),
+        'error',
+      );
+    } finally {
+      setIsUploadingCover(false);
+    }
+  };
 
   const handleImageUpload = (e: ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
+    e.target.value = '';
     if (file) {
-      const reader = new FileReader();
-      reader.onload = (event) => {
-        if (typeof event.target?.result === 'string') {
-          setCoverImage(event.target.result);
-        }
-      };
-      reader.readAsDataURL(file);
-
-      // Async upload to backend media API
-      aksornsaraApi.uploadMedia(file).then((res) => {
-        if (res?.success && res.data?.url) {
-          setCoverImage(res.data.url);
-        }
-      }).catch(() => {
-        // Fallback to base64 preview
-      });
+      void uploadCoverFile(file);
     }
   };
 
@@ -248,28 +526,19 @@ export function CreateArticlePage() {
     e.stopPropagation();
     setIsDragging(false);
     const file = e.dataTransfer.files?.[0];
-    if (file && file.type.startsWith('image/')) {
-      const reader = new FileReader();
-      reader.onload = (event) => {
-        if (typeof event.target?.result === 'string') {
-          setCoverImage(event.target.result);
-        }
-      };
-      reader.readAsDataURL(file);
-
-      aksornsaraApi.uploadMedia(file).then((res) => {
-        if (res?.success && res.data?.url) {
-          setCoverImage(res.data.url);
-        }
-      }).catch(() => {});
+    if (file) {
+      void uploadCoverFile(file);
     }
   };
 
   const toggleCategory = (id: string) => {
+    markDirty();
     setCategories((prev) => {
       const target = prev.find((c) => c.id === id);
       const willBeChecked = target ? !target.checked : false;
-      const updated = prev.map((cat) => (cat.id === id ? { ...cat, checked: !cat.checked } : cat));
+      const updated = prev.map((cat) =>
+        cat.id === id ? { ...cat, checked: !cat.checked } : cat,
+      );
       if (target && willBeChecked) {
         const be = toBuddhistYear(target.name);
         if (be) {
@@ -281,6 +550,7 @@ export function CreateArticlePage() {
   };
 
   const handleYearChange = (newYear: string) => {
+    markDirty();
     setYear(newYear);
     const be = toBuddhistYear(newYear);
     if (be) {
@@ -305,6 +575,7 @@ export function CreateArticlePage() {
 
   const handleAddCategory = () => {
     if (!newCatName.trim()) return;
+    markDirty();
     setCategories((prev) => [
       ...prev,
       { id: Date.now().toString(), name: newCatName.trim(), checked: true },
@@ -314,182 +585,238 @@ export function CreateArticlePage() {
   };
 
   const handleAddTag = () => {
-    if (!tagInput.trim() || tags.includes(tagInput.trim())) return;
-    setTags((prev) => [...prev, tagInput.trim()]);
+    const trimmed = tagInput.trim();
+    if (!trimmed || tags.includes(trimmed)) return;
+    markDirty();
+    setTags((prev) => [...prev, trimmed]);
     setTagInput('');
   };
 
   const handleRemoveTag = (tagToRemove: string) => {
+    markDirty();
     setTags((prev) => prev.filter((t) => t !== tagToRemove));
   };
 
   const handleAddReference = () => {
     if (!referenceInput.trim()) return;
+    markDirty();
     setReferences((prev) => [...prev, referenceInput.trim()]);
     setReferenceInput('');
   };
 
   const handleRemoveReference = (index: number) => {
+    markDirty();
     setReferences((prev) => prev.filter((_, i) => i !== index));
   };
 
-  const validateForPublish = (): boolean => {
+  const buildArticlePayload = (
+    targetStatus: 'เผยแพร่แล้ว' | 'ร่างบทความ',
+  ): Partial<BackofficeArticle> => {
+    const selectedCats = categories.filter((c) => c.checked).map((c) => c.name);
+    const primaryYear = formatYearTag(year);
+    const category = selectedCats[0] || primaryYear;
+    const plainText = content.replace(/<[^>]+>/g, '').trim();
+    const cleanExcerpt = plainText
+      ? plainText.length > 180
+        ? `${plainText.slice(0, 180)}...`
+        : plainText
+      : '';
+    const finalTitle =
+      title.trim() ||
+      (targetStatus === 'ร่างบทความ' ? 'บทความฉบับร่าง' : title.trim());
+    const finalAuthor = author.trim() || 'ชมรมสาราณียกร';
+    const isFutureScheduled =
+      scheduleType === 'scheduled' && Boolean(scheduledDateTime);
+
+    let computedPublishedAt: string | undefined;
+    if (isFutureScheduled) {
+      const parsed = new Date(scheduledDateTime);
+      if (!Number.isNaN(parsed.getTime())) {
+        computedPublishedAt = parsed.toISOString();
+      }
+    } else if (targetStatus === 'เผยแพร่แล้ว') {
+      computedPublishedAt = originalPublishedAt || new Date().toISOString();
+    } else if (originalPublishedAt) {
+      computedPublishedAt = originalPublishedAt;
+    }
+
+    return {
+      title: finalTitle,
+      contentHtml: content,
+      excerpt: cleanExcerpt,
+      author: finalAuthor,
+      proofreader: proofreader.trim(),
+      illustrator: illustrator.trim(),
+      year: year.trim(),
+      references,
+      category,
+      categories: selectedCats.length > 0 ? selectedCats : [category],
+      metaDescription: metaDesc.trim(),
+      coverImage: coverImage || undefined,
+      imageUrl: coverImage || undefined,
+      visibility,
+      status: targetStatus,
+      tags,
+      slug: slug.trim() || undefined,
+      publishedAt: computedPublishedAt,
+    };
+  };
+
+  const validateForSave = (requireBody = true): boolean => {
+    if (isUploadingCover || isUploadingEditorImage) {
+      showToast('กรุณารอให้อัปโหลดรูปภาพเสร็จก่อนบันทึก', 'error');
+      return false;
+    }
     if (!title.trim()) {
-      showToast('กรุณากรอกชื่อบทความก่อนเผยแพร่');
+      showToast('กรุณากรอกชื่อบทความ', 'error');
       return false;
     }
     const cleanContent = content.replace(/<[^>]+>/g, '').trim();
-    if (!cleanContent) {
-      showToast('กรุณากรอกเนื้อหาบทความก่อนเผยแพร่');
+    if (requireBody && !cleanContent) {
+      showToast('กรุณากรอกเนื้อหาบทความก่อนบันทึก', 'error');
       return false;
     }
     if (slug.trim() && articlesService.isSlugTaken(slug, editId || undefined)) {
-      showToast('URL Slug นี้ถูกใช้งานแล้ว กรุณาเปลี่ยนเป็นชื่ออื่น');
+      showToast('URL Slug นี้ถูกใช้งานแล้ว กรุณาเปลี่ยนเป็นชื่ออื่น', 'error');
       return false;
     }
     return true;
   };
 
   const handleOpenPublishModal = () => {
-    if (!validateForPublish()) return;
+    if (!validateForSave(true)) return;
     setShowPublishModal(true);
   };
 
-  const handleSaveDraft = () => {
-    const selectedCats = categories.filter((c) => c.checked).map((c) => c.name);
-    const primaryYear = formatYearTag(year || initialArticle?.year);
-    const category = selectedCats[0] || primaryYear;
+  // Save draft (new article or existing draft)
+  const handleSaveDraft = async () => {
+    if (isBusy) return;
+    // artsgoz-backend requires non-empty title & content on POST/PUT
+    if (!validateForSave(true)) return;
 
-    if (slug.trim() && articlesService.isSlugTaken(slug, editId || undefined)) {
-      showToast('URL Slug นี้ถูกใช้งานแล้ว กรุณาเปลี่ยนเป็นชื่ออื่น');
-      return;
-    }
-
-    const cleanExcerpt = content.replace(/<[^>]+>/g, '').slice(0, 180) + '...';
-    const finalTitle = title.trim() || 'บทความฉบับร่าง';
-    const finalAuthor = author.trim() || 'ชมรมสาราณียกร';
-
-    if (editId) {
-      articlesService.update(editId, {
-        title: finalTitle,
-        contentHtml: content,
-        excerpt: cleanExcerpt,
-        author: finalAuthor,
-        proofreader,
-        illustrator,
-        year,
-        references,
-        category,
-        categories: selectedCats.length > 0 ? selectedCats : [category],
-        metaDescription: metaDesc,
-        coverImage: coverImage || undefined,
-        imageUrl: coverImage || undefined,
-        status: 'ร่างบทความ',
-        tags,
-        slug,
-      });
-      showToast('บันทึกร่างบทความเรียบร้อยแล้ว');
-    } else {
-      const created = articlesService.create({
-        title: finalTitle,
-        contentHtml: content,
-        excerpt: cleanExcerpt,
-        author: finalAuthor,
-        proofreader,
-        illustrator,
-        year,
-        references,
-        category,
-        categories: selectedCats.length > 0 ? selectedCats : [category],
-        metaDescription: metaDesc,
-        coverImage: coverImage || undefined,
-        imageUrl: coverImage || undefined,
-        status: 'ร่างบทความ',
-        tags,
-        slug,
-      });
-      showToast('บันทึกร่างบทความเรียบร้อยแล้ว');
-      navigate(`/aksornsara/create?id=${created.id}`, { replace: true });
+    setIsSaving('draft');
+    try {
+      const payload = buildArticlePayload('ร่างบทความ');
+      if (editId) {
+        const saved = await articlesService.update(editId, payload);
+        setArticleStatus(saved.status);
+        setOriginalPublishedAt(saved.publishedAt || originalPublishedAt);
+        if (saved.slug) setSlug(saved.slug);
+        isDirtyRef.current = false;
+        setIsDirty(false);
+        showToast('บันทึกร่างบทความเรียบร้อยแล้ว');
+      } else {
+        const created = await articlesService.create(payload);
+        setArticleStatus(created.status);
+        setOriginalPublishedAt(created.publishedAt || null);
+        if (created.slug) setSlug(created.slug);
+        isDirtyRef.current = false;
+        setIsDirty(false);
+        showToast('บันทึกร่างบทความเรียบร้อยแล้ว');
+        navigate(`/aksornsara/create?id=${created.id}`, { replace: true });
+      }
+    } catch (err) {
+      showToast(formatApiError(err, 'บันทึกร่างบทความไม่สำเร็จ'), 'error');
+    } finally {
+      setIsSaving(null);
     }
   };
 
-  const handleConfirmPublish = () => {
-    if (!validateForPublish()) return;
-    setShowPublishModal(false);
-    const selectedCats = categories.filter((c) => c.checked).map((c) => c.name);
-    const primaryYear = formatYearTag(year || initialArticle?.year);
-    const category = selectedCats[0] || primaryYear;
+  // Update an already-published article directly (keeps status='published' & original published_at)
+  const handleSavePublishedChanges = async () => {
+    if (!editId || isBusy) return;
+    if (!validateForSave(true)) return;
 
-    const cleanExcerpt = content.replace(/<[^>]+>/g, '').slice(0, 180) + '...';
-    const finalTitle = title.trim();
-    const finalAuthor = author.trim() || 'ชมรมสาราณียกร';
-    const isFutureScheduled = scheduleType === 'scheduled' && !!scheduledDateTime;
-    const computedPublishedAt = isFutureScheduled
-      ? new Date(scheduledDateTime).toISOString()
-      : initialArticle?.publishedAt || new Date().toISOString();
-
-    if (editId) {
-      articlesService.update(editId, {
-        title: finalTitle,
-        contentHtml: content,
-        excerpt: cleanExcerpt,
-        author: finalAuthor,
-        proofreader,
-        illustrator,
-        year,
-        references,
-        category,
-        categories: selectedCats.length > 0 ? selectedCats : [category],
-        metaDescription: metaDesc,
-        coverImage: coverImage || undefined,
-        imageUrl: coverImage || undefined,
-        status: 'เผยแพร่แล้ว',
-        tags,
-        slug,
-        publishedAt: computedPublishedAt,
-      });
-    } else {
-      articlesService.create({
-        title: finalTitle,
-        contentHtml: content,
-        excerpt: cleanExcerpt,
-        author: finalAuthor,
-        proofreader,
-        illustrator,
-        year,
-        references,
-        category,
-        categories: selectedCats.length > 0 ? selectedCats : [category],
-        metaDescription: metaDesc,
-        coverImage: coverImage || undefined,
-        imageUrl: coverImage || undefined,
-        status: 'เผยแพร่แล้ว',
-        tags,
-        slug,
-        publishedAt: computedPublishedAt,
-      });
+    setIsSaving('publish');
+    try {
+      const payload = buildArticlePayload('เผยแพร่แล้ว');
+      const saved = await articlesService.update(editId, payload);
+      setArticleStatus(saved.status);
+      setOriginalPublishedAt(saved.publishedAt || originalPublishedAt);
+      if (saved.slug) setSlug(saved.slug);
+      isDirtyRef.current = false;
+      setIsDirty(false);
+      showToast('บันทึกการแก้ไขบทความเรียบร้อยแล้ว!');
+    } catch (err) {
+      showToast(formatApiError(err, 'บันทึกการแก้ไขไม่สำเร็จ'), 'error');
+    } finally {
+      setIsSaving(null);
     }
+  };
 
-    showToast('เผยแพร่บทความสำเร็จแล้ว!');
-    setTimeout(() => {
-      navigate('/aksornsara/published-articles');
-    }, 1200);
+  // Explicit unpublish (published -> draft) after confirmation
+  const handleConfirmUnpublish = async () => {
+    if (!editId || isBusy) return;
+    setShowUnpublishModal(false);
+    setIsSaving('unpublish');
+    try {
+      const payload = buildArticlePayload('ร่างบทความ');
+      const saved = await articlesService.update(editId, payload);
+      setArticleStatus(saved.status);
+      if (saved.slug) setSlug(saved.slug);
+      isDirtyRef.current = false;
+      setIsDirty(false);
+      showToast('เปลี่ยนบทความเป็นฉบับร่างเรียบร้อยแล้ว');
+    } catch (err) {
+      showToast(
+        formatApiError(err, 'ไม่สามารถเปลี่ยนสถานะเป็นฉบับร่างได้'),
+        'error',
+      );
+    } finally {
+      setIsSaving(null);
+    }
+  };
+
+  // Publish new article or draft -> published
+  const handleConfirmPublish = async () => {
+    if (isBusy) return;
+    if (!validateForSave(true)) return;
+    setShowPublishModal(false);
+    setIsSaving('publish');
+
+    try {
+      const payload = buildArticlePayload('เผยแพร่แล้ว');
+      const saved = editId
+        ? await articlesService.update(editId, payload)
+        : await articlesService.create(payload);
+
+      setArticleStatus(saved.status);
+      setOriginalPublishedAt(saved.publishedAt || null);
+      if (saved.slug) setSlug(saved.slug);
+      isDirtyRef.current = false;
+      setIsDirty(false);
+      showToast('เผยแพร่บทความสำเร็จแล้ว!');
+      window.setTimeout(() => {
+        navigate('/aksornsara/published-articles');
+      }, 900);
+    } catch (err) {
+      showToast(formatApiError(err, 'เผยแพร่บทความไม่สำเร็จ'), 'error');
+    } finally {
+      setIsSaving(null);
+    }
   };
 
   return (
     <AksornsaraLayout showBackButton={false} showTopSearchBar={false}>
-      {/* Toast Notification */}
-      {toastMessage && (
+      {/* Toast Notification (Success / Error) */}
+      {toast && (
         <div
-          className="fixed top-8 right-8 z-50 bg-[#1A1C1C] text-white px-6 py-3 rounded-[12px] shadow-xl flex items-center gap-2 transition-all font-serif"
+          role="status"
+          className={`fixed top-8 right-8 z-50 px-6 py-3 rounded-[12px] shadow-xl flex items-center gap-2.5 transition-all font-serif text-white ${
+            toast.type === 'error' ? 'bg-[#B91C1C]' : 'bg-[#1A1C1C]'
+          }`}
           style={{ fontSize: 16 }}
         >
-          <Check size={18} color="#64A93C" strokeWidth={3} />
-          <span>{toastMessage}</span>
+          {toast.type === 'error' ? (
+            <AlertCircle size={18} color="#FFFFFF" strokeWidth={2.5} />
+          ) : (
+            <Check size={18} color="#64A93C" strokeWidth={3} />
+          )}
+          <span>{toast.message}</span>
         </div>
       )}
 
-      {/* Confirmation Modal */}
+      {/* Confirmation Modal: Publish */}
       {showPublishModal && (
         <div
           className="fixed inset-0 bg-black/40 z-50 flex items-center justify-center p-4 backdrop-blur-xs"
@@ -533,8 +860,9 @@ export function CreateArticlePage() {
 
               <button
                 type="button"
-                onClick={handleConfirmPublish}
-                className="cursor-pointer border-none font-bold text-white transition-opacity hover:opacity-90 active:scale-95 flex items-center justify-center shadow-sm font-serif"
+                disabled={isBusy}
+                onClick={() => void handleConfirmPublish()}
+                className="cursor-pointer border-none font-bold text-white transition-opacity hover:opacity-90 active:scale-95 flex items-center justify-center gap-2 shadow-sm font-serif disabled:opacity-50"
                 style={{
                   width: 140,
                   height: 48,
@@ -543,14 +871,124 @@ export function CreateArticlePage() {
                   fontSize: 16,
                 }}
               >
-                เผยแพร่
+                {isSaving === 'publish' && (
+                  <Loader2 size={16} className="animate-spin" />
+                )}
+                <span>เผยแพร่</span>
               </button>
             </div>
           </div>
         </div>
       )}
 
-      {mode === 'preview' ? (
+      {/* Confirmation Modal: Unpublish (Published -> Draft) */}
+      {showUnpublishModal && (
+        <div
+          className="fixed inset-0 bg-black/40 z-50 flex items-center justify-center p-4 backdrop-blur-xs"
+          onClick={() => setShowUnpublishModal(false)}
+          role="dialog"
+          aria-modal="true"
+        >
+          <div
+            ref={modalRef}
+            className="bg-white rounded-[24px] p-8 md:p-10 shadow-2xl flex flex-col items-center justify-center gap-5 relative text-center"
+            style={{
+              width: 560,
+              maxWidth: '92vw',
+              boxShadow: '0 20px 40px rgba(0,0,0,0.12)',
+            }}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <h2
+              className="font-bold text-[#1A1C1C] m-0 font-serif"
+              style={{ fontSize: 28, lineHeight: '36px' }}
+            >
+              เปลี่ยนบทความเป็นฉบับร่าง ?
+            </h2>
+            <p className="text-[15px] text-[#6D6D6D] font-serif m-0 max-w-[420px]">
+              บทความนี้จะถูกซ่อนจากหน้าเว็บไซต์สาธารณะชั่วคราวจนกว่าคุณจะกดเผยแพร่อีกครั้ง
+            </p>
+
+            <div className="flex items-center justify-center gap-4 w-full pt-2">
+              <button
+                type="button"
+                onClick={() => setShowUnpublishModal(false)}
+                className="cursor-pointer border border-[#DFDFE0] bg-white font-bold text-[#404041] hover:bg-[#F7F8F9] transition-colors flex items-center justify-center font-serif"
+                style={{
+                  width: 150,
+                  height: 46,
+                  borderRadius: 10,
+                  fontSize: 15,
+                }}
+              >
+                ยกเลิก
+              </button>
+
+              <button
+                type="button"
+                disabled={isBusy}
+                onClick={() => void handleConfirmUnpublish()}
+                className="cursor-pointer border-none font-bold text-white transition-opacity hover:opacity-90 active:scale-95 flex items-center justify-center gap-2 shadow-sm font-serif disabled:opacity-50"
+                style={{
+                  width: 170,
+                  height: 46,
+                  borderRadius: 10,
+                  backgroundColor: '#E992B4',
+                  fontSize: 15,
+                }}
+              >
+                {isSaving === 'unpublish' && (
+                  <Loader2 size={16} className="animate-spin" />
+                )}
+                <span>เปลี่ยนเป็นฉบับร่าง</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {isLoadingArticle ? (
+        <div
+          className="w-full bg-white rounded-[16px] border border-[#DFDFE0] p-12 flex flex-col items-center justify-center gap-4 font-serif shadow-xs"
+          style={{ maxWidth: 1180, minHeight: 360 }}
+        >
+          <Loader2 size={32} className="animate-spin text-[#DE5D8F]" />
+          <p className="text-[18px] font-bold text-[#1A1C1C] m-0">
+            กำลังโหลดข้อมูลบทความ...
+          </p>
+          <p className="text-[14px] text-[#6D6D6D] m-0">
+            กำลังดึงข้อมูลล่าสุดจากระบบ
+          </p>
+        </div>
+      ) : loadError ? (
+        <div
+          className="w-full bg-white rounded-[16px] border border-[#DFDFE0] p-12 flex flex-col items-center justify-center gap-4 text-center font-serif shadow-xs"
+          style={{ maxWidth: 1180, minHeight: 360 }}
+        >
+          <h2 className="text-[26px] font-bold text-[#1A1C1C] m-0">
+            {loadError.title}
+          </h2>
+          <p className="text-[15px] text-[#6D6D6D] m-0 max-w-[460px]">
+            {loadError.detail}
+          </p>
+          <div className="flex items-center gap-3 pt-2 flex-wrap justify-center">
+            <button
+              type="button"
+              onClick={() => setReloadTick((n) => n + 1)}
+              className="px-5 py-2 rounded-full bg-[#E992B4] hover:bg-[#DE5D8F] text-white font-bold text-[14px] border-none cursor-pointer transition-colors shadow-xs font-serif"
+            >
+              ลองใหม่อีกครั้ง
+            </button>
+            <button
+              type="button"
+              onClick={() => navigate('/aksornsara/articles')}
+              className="px-5 py-2 rounded-full bg-white hover:bg-[#F7F8F9] text-[#404041] font-bold text-[14px] border border-[#DFDFE0] cursor-pointer transition-colors font-serif"
+            >
+              กลับไปหน้ารายการบทความ
+            </button>
+          </div>
+        </div>
+      ) : mode === 'preview' ? (
         /* ══════════════════════════════════════════════════════════════════════
             MODE: PREVIEW (Matches Frontend Article Detail Page 100%)
             ══════════════════════════════════════════════════════════════════════ */
@@ -574,52 +1012,28 @@ export function CreateArticlePage() {
             </div>
 
             <div className="flex items-center gap-3">
-              {/* Open in real frontend button */}
-              <button
-                type="button"
-                onClick={() => {
-                  const selectedCats = categories.filter((c) => c.checked).map((c) => c.name);
-                  const previewArticle = {
-                    id: editId || `art-${Date.now()}`,
-                    title: title.trim() || 'บทความตัวอย่าง',
-                    author: author.trim() || 'ชมรมสาราณียกร',
-                    proofreader,
-                    illustrator,
-                    excerpt: content.replace(/<[^>]+>/g, '').slice(0, 180) + '...',
-                    category: selectedCats[0] || 'ทั่วไป',
-                    categories: selectedCats.length > 0 ? selectedCats : ['ทั่วไป'],
-                    coverImage: coverImage || undefined,
-                    imageUrl: coverImage || undefined,
-                    contentHtml: content || '<p>ยังไม่มีเนื้อหา</p>',
-                    status: 'เผยแพร่แล้ว',
-                    year: year || '2569',
-                    references: references.length > 0 ? references : undefined,
-                    date: publishDate,
-                    readTime: Math.max(1, Math.ceil(content.replace(/<[^>]+>/g, '').length / 500)) + ' นาที',
-                    slug: slug || editId || `art-${Date.now()}`,
-                  };
-                  try {
-                    const encoded = btoa(unescape(encodeURIComponent(JSON.stringify(previewArticle))));
-                    window.open(`http://localhost:4200/articles/${previewArticle.slug || previewArticle.id}?sync_article=${encodeURIComponent(encoded)}`, '_blank');
-                  } catch {
-                    window.open(`http://localhost:4200/articles/${previewArticle.slug || previewArticle.id}`, '_blank');
-                  }
-                }}
-                className="flex items-center gap-1.5 cursor-pointer bg-white transition-colors hover:bg-pink-50 active:scale-95 font-serif"
-                style={{
-                  border: '1.5px solid #E992B4',
-                  color: '#DE5D8F',
-                  borderRadius: 9999,
-                  height: 38,
-                  padding: '0 18px',
-                  fontSize: 14,
-                  fontWeight: 700,
-                }}
-                title="เปิดดูในแท็บใหม่ที่ localhost:4200"
-              >
-                <ExternalLink size={15} />
-                <span>ดูหน้าบ้านจริง (4200)</span>
-              </button>
+              {/* Open live public page (only available when article is already published) */}
+              {isEditingPublished && (slug || editId) && (
+                <a
+                  href={getPublicArticleUrl(slug || editId || '')}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="flex items-center gap-1.5 cursor-pointer bg-white transition-colors hover:bg-pink-50 active:scale-95 font-serif no-underline"
+                  style={{
+                    border: '1.5px solid #E992B4',
+                    color: '#DE5D8F',
+                    borderRadius: 9999,
+                    height: 38,
+                    padding: '0 18px',
+                    fontSize: 14,
+                    fontWeight: 700,
+                  }}
+                  title="เปิดหน้าบทความจริงบนเว็บไซต์"
+                >
+                  <ExternalLink size={15} />
+                  <span>เปิดดูหน้าบ้าน</span>
+                </a>
+              )}
 
               <button
                 type="button"
@@ -640,8 +1054,15 @@ export function CreateArticlePage() {
 
               <button
                 type="button"
-                onClick={handleOpenPublishModal}
-                className="cursor-pointer border-none text-white transition-opacity hover:opacity-90 active:scale-95 shadow-sm font-serif"
+                disabled={isBusy}
+                onClick={() => {
+                  if (isEditingPublished) {
+                    void handleSavePublishedChanges();
+                  } else {
+                    handleOpenPublishModal();
+                  }
+                }}
+                className="flex items-center gap-1.5 cursor-pointer border-none text-white transition-opacity hover:opacity-90 active:scale-95 shadow-sm font-serif disabled:opacity-50"
                 style={{
                   backgroundColor: '#E992B4',
                   borderRadius: 9999,
@@ -651,14 +1072,19 @@ export function CreateArticlePage() {
                   fontWeight: 700,
                 }}
               >
-                เผยแพร่
+                {isSaving === 'publish' && (
+                  <Loader2 size={15} className="animate-spin" />
+                )}
+                <span>
+                  {isEditingPublished ? 'บันทึกการแก้ไข' : 'เผยแพร่'}
+                </span>
               </button>
             </div>
           </div>
 
           {/* ── Main Public Article View Simulation (Matching ArticleDetailSection 100%) ── */}
           <div className="bg-white rounded-[24px] p-6 sm:p-10 md:p-14 shadow-sm border border-gray-100 flex flex-col gap-10 max-w-[1080px] mx-auto w-full">
-            
+
             {/* Top Hero Poster (Showing full uncropped cover image) */}
             <div className="w-full flex justify-center">
               <div className="max-w-full rounded-[20px] overflow-hidden shadow-md border border-gray-100 bg-gray-50 flex items-center justify-center">
@@ -848,10 +1274,10 @@ export function CreateArticlePage() {
         /* ══════════════════════════════════════════════════════════════════════
             MODE: EDIT
             ══════════════════════════════════════════════════════════════════════ */
-        <div className="w-full flex flex-col gap-6" style={{ maxWidth: 960 }}>
+        <div className="w-full flex flex-col gap-6" style={{ maxWidth: 1180 }}>
           {/* Header Row */}
           <div className="flex items-center justify-between flex-wrap gap-4">
-            <div className="flex items-center gap-3">
+            <div className="flex items-center gap-3 flex-wrap">
               <button
                 type="button"
                 onClick={() => navigate('/aksornsara/articles')}
@@ -864,12 +1290,23 @@ export function CreateArticlePage() {
                 className="font-bold text-[#1A1C1C] m-0 font-serif"
                 style={{ fontSize: 32, lineHeight: '40px' }}
               >
-                {editId ? `แก้ไขบทความ (${editId})` : 'สร้างบทความใหม่'}
+                {editId ? 'แก้ไขบทความ' : 'สร้างบทความใหม่'}
               </h1>
+              {editId && (
+                <span
+                  className={`px-3 py-1 rounded-full text-[13px] font-bold font-serif ${
+                    isEditingPublished
+                      ? 'bg-[#EDF7E8] text-[#4C8C2B]'
+                      : 'bg-[#F2F3F4] text-[#6D6D6D]'
+                  }`}
+                >
+                  {articleStatus}
+                </span>
+              )}
             </div>
 
             {/* Action Buttons */}
-            <div className="flex items-center gap-3">
+            <div className="flex items-center gap-3 flex-wrap">
               {/* Preview Mode */}
               <button
                 id="btn-preview-mode"
@@ -890,48 +1327,114 @@ export function CreateArticlePage() {
                 <span>Preview mode</span>
               </button>
 
-              {/* Save Draft */}
-              <button
-                type="button"
-                onClick={handleSaveDraft}
-                className="flex items-center gap-1.5 cursor-pointer bg-white transition-colors hover:bg-[#FCEFF4] active:scale-95 shadow-xs font-serif"
-                style={{
-                  border: '1.5px solid #DE5D8F',
-                  color: '#DE5D8F',
-                  borderRadius: 9999,
-                  height: 38,
-                  padding: '0 18px',
-                  fontSize: 14,
-                  fontWeight: 700,
-                }}
-              >
-                <span>บันทึกร่างบทความ</span>
-              </button>
+              {isEditingPublished ? (
+                <>
+                  {/* Explicit Unpublish */}
+                  <button
+                    type="button"
+                    disabled={isBusy}
+                    onClick={() => setShowUnpublishModal(true)}
+                    className="flex items-center gap-1.5 cursor-pointer bg-white transition-colors hover:bg-[#F7F8F9] active:scale-95 shadow-xs font-serif disabled:opacity-50"
+                    style={{
+                      border: '1.5px solid #DFDFE0',
+                      color: '#6D6D6D',
+                      borderRadius: 9999,
+                      height: 38,
+                      padding: '0 18px',
+                      fontSize: 14,
+                      fontWeight: 700,
+                    }}
+                  >
+                    {isSaving === 'unpublish' && (
+                      <Loader2 size={14} className="animate-spin" />
+                    )}
+                    <span>เปลี่ยนเป็นฉบับร่าง</span>
+                  </button>
 
-              {/* Publish */}
-              <button
-                id="btn-publish-open"
-                type="button"
-                onClick={handleOpenPublishModal}
-                className="flex items-center gap-1.5 cursor-pointer border-none text-white transition-opacity hover:opacity-90 active:scale-95 shadow-sm font-serif"
-                style={{
-                  backgroundColor: '#E992B4',
-                  borderRadius: 9999,
-                  height: 38,
-                  padding: '0 24px',
-                  fontSize: 14,
-                  fontWeight: 700,
-                }}
-              >
-                <span>เผยแพร่</span>
-              </button>
+                  {/* Save Published Changes */}
+                  <button
+                    id="btn-publish-open"
+                    type="button"
+                    disabled={isBusy}
+                    onClick={() => void handleSavePublishedChanges()}
+                    className="flex items-center gap-1.5 cursor-pointer border-none text-white transition-opacity hover:opacity-90 active:scale-95 shadow-sm font-serif disabled:opacity-50"
+                    style={{
+                      backgroundColor: '#E992B4',
+                      borderRadius: 9999,
+                      height: 38,
+                      padding: '0 24px',
+                      fontSize: 14,
+                      fontWeight: 700,
+                    }}
+                  >
+                    {isSaving === 'publish' && (
+                      <Loader2 size={15} className="animate-spin" />
+                    )}
+                    <span>
+                      {isSaving === 'publish'
+                        ? 'กำลังบันทึก...'
+                        : 'บันทึกการแก้ไข'}
+                    </span>
+                  </button>
+                </>
+              ) : (
+                <>
+                  {/* Save Draft */}
+                  <button
+                    type="button"
+                    disabled={isBusy}
+                    onClick={() => void handleSaveDraft()}
+                    className="flex items-center gap-1.5 cursor-pointer bg-white transition-colors hover:bg-[#FCEFF4] active:scale-95 shadow-xs font-serif disabled:opacity-50"
+                    style={{
+                      border: '1.5px solid #DE5D8F',
+                      color: '#DE5D8F',
+                      borderRadius: 9999,
+                      height: 38,
+                      padding: '0 18px',
+                      fontSize: 14,
+                      fontWeight: 700,
+                    }}
+                  >
+                    {isSaving === 'draft' && (
+                      <Loader2 size={14} className="animate-spin" />
+                    )}
+                    <span>
+                      {isSaving === 'draft'
+                        ? 'กำลังบันทึก...'
+                        : 'บันทึกร่างบทความ'}
+                    </span>
+                  </button>
+
+                  {/* Publish */}
+                  <button
+                    id="btn-publish-open"
+                    type="button"
+                    disabled={isBusy}
+                    onClick={handleOpenPublishModal}
+                    className="flex items-center gap-1.5 cursor-pointer border-none text-white transition-opacity hover:opacity-90 active:scale-95 shadow-sm font-serif disabled:opacity-50"
+                    style={{
+                      backgroundColor: '#E992B4',
+                      borderRadius: 9999,
+                      height: 38,
+                      padding: '0 24px',
+                      fontSize: 14,
+                      fontWeight: 700,
+                    }}
+                  >
+                    {isSaving === 'publish' && (
+                      <Loader2 size={15} className="animate-spin" />
+                    )}
+                    <span>เผยแพร่</span>
+                  </button>
+                </>
+              )}
             </div>
           </div>
 
-          {/* 2-Column Form Layout */}
-          <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 items-start">
-            {/* ── LEFT COLUMN (TipTap Rich Editor, span 2) ── */}
-            <div className="lg:col-span-2 flex flex-col gap-6">
+          {/* 2-Column Form Layout — wider left editor column (+30%+) + fixed 310px sidebar */}
+          <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_310px] gap-6 items-start">
+            {/* ── LEFT COLUMN (TipTap Rich Editor) ── */}
+            <div className="min-w-0 flex flex-col gap-6">
               {/* Title Input Card */}
               <div className="bg-white rounded-[16px] border border-[#DFDFE0] p-6 flex flex-col gap-2 shadow-xs">
                 <label
@@ -942,7 +1445,10 @@ export function CreateArticlePage() {
                 <input
                   type="text"
                   value={title}
-                  onChange={(e) => setTitle(e.target.value)}
+                  onChange={(e) => {
+                    setTitle(e.target.value);
+                    markDirty();
+                  }}
                   placeholder="ใส่ชื่อบทความ..."
                   className="w-full px-4 py-3 rounded-[10px] border border-[#DFDFE0] outline-none text-[#1A1C1C] font-serif text-[18px] focus:border-[#DE5D8F] transition-colors"
                 />
@@ -957,7 +1463,12 @@ export function CreateArticlePage() {
                 </label>
                 <TiptapEditor
                   content={content}
-                  onChange={setContent}
+                  onChange={(html) => {
+                    setContent(html);
+                    markDirty();
+                  }}
+                  onUploadStateChange={setIsUploadingEditorImage}
+                  onUploadError={(msg) => showToast(msg, 'error')}
                 />
               </div>
 
@@ -971,25 +1482,44 @@ export function CreateArticlePage() {
                   type="file"
                   ref={fileInputRef}
                   onChange={handleImageUpload}
-                  accept="image/svg+xml,image/png,image/jpeg,image/gif"
+                  accept="image/svg+xml,image/png,image/jpeg,image/gif,image/webp"
                   className="hidden"
                 />
 
-                {coverImage ? (
+                {isUploadingCover ? (
+                  <div className="border border-[#DFDFE0] bg-[#F7F8F9] rounded-[12px] p-10 flex flex-col items-center justify-center gap-3 text-center">
+                    <Loader2 size={28} className="animate-spin text-[#DE5D8F]" />
+                    <p className="font-bold text-[#404041] m-0 font-serif text-[15px]">
+                      กำลังอัปโหลดรูปภาพหน้าปก...
+                    </p>
+                  </div>
+                ) : coverImage ? (
                   <div className="relative rounded-[12px] overflow-hidden border border-[#DFDFE0] w-full max-h-[300px]">
                     <img
                       src={coverImage}
                       alt="Cover Preview"
                       className="w-full h-full object-cover max-h-[300px]"
                     />
-                    <button
-                      type="button"
-                      onClick={() => setCoverImage(null)}
-                      className="absolute top-3 right-3 w-8 h-8 rounded-full bg-black/60 text-white flex items-center justify-center cursor-pointer border-none hover:bg-black/80 transition-colors"
-                      title="ลบรูป"
-                    >
-                      <X size={16} />
-                    </button>
+                    <div className="absolute top-3 right-3 flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => fileInputRef.current?.click()}
+                        className="px-3 h-8 rounded-full bg-black/60 text-white text-[12px] font-bold font-serif flex items-center justify-center cursor-pointer border-none hover:bg-black/80 transition-colors"
+                      >
+                        เปลี่ยนรูป
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setCoverImage(null);
+                          markDirty();
+                        }}
+                        className="w-8 h-8 rounded-full bg-black/60 text-white flex items-center justify-center cursor-pointer border-none hover:bg-black/80 transition-colors"
+                        title="ลบรูป"
+                      >
+                        <X size={16} />
+                      </button>
+                    </div>
                   </div>
                 ) : (
                   <div
@@ -997,21 +1527,21 @@ export function CreateArticlePage() {
                     onDragOver={handleDragOver}
                     onDragLeave={handleDragLeave}
                     onDrop={handleDrop}
-                    className={`border-2 border-dashed rounded-[12px] p-8 flex flex-col items-center justify-center gap-3 cursor-pointer transition-all text-center ${
+                    className={`border rounded-[12px] p-8 flex flex-col items-center justify-center gap-3 cursor-pointer transition-colors text-center ${
                       isDragging
-                        ? 'border-[#DE5D8F] bg-[#FCEFF4]'
-                        : 'border-[#DFDFE0] hover:border-[#DE5D8F] hover:bg-[#FDF8FA]'
+                        ? 'border-[#BBBBBB] bg-[#ECECEC]'
+                        : 'border-[#DFDFE0] bg-[#F7F8F9] hover:bg-[#ECECEC]/70'
                     }`}
                   >
-                    <div className="w-12 h-12 rounded-full bg-[#FCEFF4] flex items-center justify-center text-[#DE5D8F]">
+                    <div className="w-12 h-12 rounded-full bg-[#ECECEC] flex items-center justify-center text-[#6D6D6D]">
                       <UploadCloud size={24} />
                     </div>
                     <div>
-                      <p className="font-bold text-[#DE5D8F] m-0 font-serif text-[16px]">
+                      <p className="font-bold text-[#404041] m-0 font-serif text-[16px]">
                         {isDragging ? 'วางรูปภาพที่นี่' : 'คลิกหรือลากรูปภาพมาวางที่นี่'}
                       </p>
                       <p className="text-[#6D6D6D] m-0 text-[13px] mt-1 font-serif">
-                        SVG, PNG, JPG หรือ GIF (แนะนำขนาด 800x800 หรือ 16:9)
+                        PNG, JPG, WebP, GIF หรือ SVG ไม่เกิน 15MB (แนะนำ 800x800 หรือ 16:9)
                       </p>
                     </div>
                   </div>
@@ -1098,7 +1628,11 @@ export function CreateArticlePage() {
                   <input
                     type="text"
                     value={author}
-                    onChange={(e) => setAuthor(e.target.value)}
+                    onChange={(e) => {
+                      setAuthor(e.target.value);
+                      markDirty();
+                    }}
+                    placeholder="ชื่อผู้เขียน / นามปากกา"
                     className="w-full px-3 py-2 rounded-[8px] border border-[#DFDFE0] text-[15px] font-serif outline-none focus:border-[#DE5D8F]"
                   />
                 </div>
@@ -1110,7 +1644,11 @@ export function CreateArticlePage() {
                   <input
                     type="text"
                     value={proofreader}
-                    onChange={(e) => setProofreader(e.target.value)}
+                    onChange={(e) => {
+                      setProofreader(e.target.value);
+                      markDirty();
+                    }}
+                    placeholder="ชื่อผู้พิสูจน์อักษร"
                     className="w-full px-3 py-2 rounded-[8px] border border-[#DFDFE0] text-[15px] font-serif outline-none focus:border-[#DE5D8F]"
                   />
                 </div>
@@ -1122,7 +1660,11 @@ export function CreateArticlePage() {
                   <input
                     type="text"
                     value={illustrator}
-                    onChange={(e) => setIllustrator(e.target.value)}
+                    onChange={(e) => {
+                      setIllustrator(e.target.value);
+                      markDirty();
+                    }}
+                    placeholder="ชื่อผู้วาดภาพประกอบ"
                     className="w-full px-3 py-2 rounded-[8px] border border-[#DFDFE0] text-[15px] font-serif outline-none focus:border-[#DE5D8F]"
                   />
                 </div>
@@ -1153,7 +1695,10 @@ export function CreateArticlePage() {
                   </label>
                   <select
                     value={visibility}
-                    onChange={(e) => setVisibility(e.target.value as 'สาธารณะ' | 'ส่วนตัว')}
+                    onChange={(e) => {
+                      setVisibility(e.target.value as 'สาธารณะ' | 'ส่วนตัว');
+                      markDirty();
+                    }}
                     className="w-full px-3 py-2 rounded-[8px] border border-[#DFDFE0] text-[15px] font-serif outline-none focus:border-[#DE5D8F] bg-white cursor-pointer"
                   >
                     <option value="สาธารณะ">สาธารณะ</option>
@@ -1172,10 +1717,13 @@ export function CreateArticlePage() {
                         name="scheduleType"
                         value="immediate"
                         checked={scheduleType === 'immediate'}
-                        onChange={() => setScheduleType('immediate')}
+                        onChange={() => {
+                          setScheduleType('immediate');
+                          markDirty();
+                        }}
                         className="accent-[#DE5D8F] cursor-pointer"
                       />
-                      <span>เผยแพร่ทันที</span>
+                      <span>{isEditingPublished ? 'คงเวลาเดิม' : 'เผยแพร่ทันที'}</span>
                     </label>
                     <label className="flex items-center gap-2 cursor-pointer text-[#1A1C1C]">
                       <input
@@ -1183,7 +1731,10 @@ export function CreateArticlePage() {
                         name="scheduleType"
                         value="scheduled"
                         checked={scheduleType === 'scheduled'}
-                        onChange={() => setScheduleType('scheduled')}
+                        onChange={() => {
+                          setScheduleType('scheduled');
+                          markDirty();
+                        }}
                         className="accent-[#DE5D8F] cursor-pointer"
                       />
                       <span>ตั้งเวลาล่วงหน้า</span>
@@ -1196,13 +1747,16 @@ export function CreateArticlePage() {
                       <input
                         type="datetime-local"
                         value={scheduledDateTime}
-                        onChange={(e) => setScheduledDateTime(e.target.value)}
+                        onChange={(e) => {
+                          setScheduledDateTime(e.target.value);
+                          markDirty();
+                        }}
                         className="w-full px-3 py-2 rounded-[8px] border border-[#DFDFE0] text-[14px] font-serif outline-none focus:border-[#DE5D8F] bg-white cursor-pointer"
                       />
                     </div>
                   ) : (
                     <div className="flex items-center justify-between px-3 py-2 rounded-[8px] border border-[#DFDFE0] bg-[#FAFAFA] text-[14px] text-[#404041] font-serif">
-                      <span>{publishDate}</span>
+                      <span>{publishDateDisplay}</span>
                       <Calendar size={16} className="text-gray-400" />
                     </div>
                   )}
@@ -1328,7 +1882,11 @@ export function CreateArticlePage() {
                   <input
                     type="text"
                     value={slug}
-                    onChange={(e) => setSlug(e.target.value)}
+                    onChange={(e) => {
+                      setSlug(e.target.value);
+                      markDirty();
+                    }}
+                    placeholder="ปล่อยว่างเพื่อสร้างอัตโนมัติจากชื่อบทความ"
                     className="w-full px-3 py-1.5 rounded-[8px] border border-[#DFDFE0] text-[14px] font-serif outline-none focus:border-[#DE5D8F]"
                   />
                 </div>
@@ -1339,9 +1897,8 @@ export function CreateArticlePage() {
                       คำอธิบายสั้น (Meta Description)
                     </label>
                     <span
-                      className={`text-[11px] font-mono ${
-                        metaDesc.length > 160 ? 'text-red-500 font-bold' : 'text-[#8B8B8C]'
-                      }`}
+                      className={`text-[11px] font-mono ${metaDesc.length > 160 ? 'text-red-500 font-bold' : 'text-[#8B8B8C]'
+                        }`}
                     >
                       {metaDesc.length}/160 ตัวอักษร
                     </span>
@@ -1349,14 +1906,16 @@ export function CreateArticlePage() {
                   <textarea
                     rows={3}
                     value={metaDesc}
-                    onChange={(e) => setMetaDesc(e.target.value)}
+                    onChange={(e) => {
+                      setMetaDesc(e.target.value);
+                      markDirty();
+                    }}
                     maxLength={160}
                     placeholder="เขียนสรุปเนื้อหาบทความสั้นๆ ไม่เกิน 160 ตัวอักษร..."
-                    className={`w-full px-3 py-1.5 rounded-[8px] border text-[14px] font-serif outline-none resize-none transition-colors ${
-                      metaDesc.length > 160
-                        ? 'border-red-400 focus:border-red-500'
-                        : 'border-[#DFDFE0] focus:border-[#DE5D8F]'
-                    }`}
+                    className={`w-full px-3 py-1.5 rounded-[8px] border text-[14px] font-serif outline-none resize-none transition-colors ${metaDesc.length > 160
+                      ? 'border-red-400 focus:border-red-500'
+                      : 'border-[#DFDFE0] focus:border-[#DE5D8F]'
+                      }`}
                   />
                 </div>
               </div>

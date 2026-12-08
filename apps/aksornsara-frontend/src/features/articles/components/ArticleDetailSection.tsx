@@ -252,7 +252,7 @@ export function ArticleDetailSection() {
         className="w-full bg-white min-h-[60vh] flex flex-col items-center justify-center p-8 text-center"
         style={{ fontFamily: 'ChulaCharasNew, sans-serif' }}
       >
-        <h2 className="text-[28px] font-bold text-[#1A1C1C] m-0">ไม่พบบทความที่คุณค้นหา</h2>
+        <h2 className="text-[28px] font-bold text-[#1A1C1C] m-0">ไม่พบบทความ</h2>
         <p className="text-[#6D6D6D] text-[16px] mt-2 mb-6 max-w-[420px]">
           {detailError || 'บทความนี้อาจยังไม่ได้รับการเผยแพร่ หรือ URL อาจไม่ถูกต้อง'}
         </p>

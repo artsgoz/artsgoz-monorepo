@@ -245,9 +245,12 @@ export default function ArticlesPage() {
     }
   };
 
-  // Only query full published pool when the Saved tab is actually active
-  const { articles: savedSourceArticles, loading: savedLoading } =
-    useAllPublishedArticles(isSavedTab);
+  // Only query full published pool when the Saved tab is active AND user actually has bookmarks
+  const {
+    articles: savedSourceArticles,
+    loading: savedLoading,
+    error: savedError,
+  } = useAllPublishedArticles(isSavedTab && bookmarkedIds.length > 0);
 
   // Filter and Sort Saved Articles
   const savedArticles = useMemo(() => {
@@ -394,11 +397,8 @@ export default function ArticlesPage() {
                 </h1>
               </div>
 
-              {/* Search Fields: Pill with 2px solid #8B8B8C */}
-              <div
-                className="w-full h-[41px] bg-white rounded-full flex items-center justify-between px-5 transition-all"
-                style={{ border: '2px solid #8B8B8C' }}
-              >
+              {/* Search Input Pill */}
+              <div className="w-full h-[46px] bg-white rounded-full border border-[#D0D0D1] focus-within:border-[#DE5D8F] focus-within:ring-2 focus-within:ring-[#FCEFF4] flex items-center justify-between px-5 transition-all">
                 <input
                   type="text"
                   value={savedSearchQuery}
@@ -408,48 +408,46 @@ export default function ArticlesPage() {
                       (e.target as HTMLInputElement).blur();
                     }
                   }}
-                  placeholder="ค้นหาสิ่งที่บันทึกไว้"
-                  className="w-full bg-transparent border-none outline-none text-[18px] md:text-[20px] text-black placeholder-[#99999A]"
+                  placeholder="ค้นหาบทความที่บันทึกไว้"
+                  className="w-full bg-transparent border-none outline-none text-[16px] md:text-[17px] text-[#404041] placeholder-[#99999A]"
                   style={{ fontFamily: "'ChulaCharasNew', serif" }}
                 />
-                <Search size={20} className="text-[#33363F] shrink-0 ml-2" strokeWidth={2} />
+                <Search size={19} className="text-[#6D6D6D] shrink-0 ml-2" strokeWidth={2} />
               </div>
 
-              {/* Frame 6310: Title (บทความ) */}
-              <div
-                className="flex items-center w-full"
-                style={{ height: '36px' }}
-              >
+              {/* Section Subtitle + Count */}
+              <div className="flex items-center gap-2.5 w-full pt-1">
                 <span
-                  className="text-[18px] md:text-[20px] font-bold leading-[28px] text-black"
+                  className="text-[18px] md:text-[20px] font-bold leading-[28px] text-[#404041]"
                   style={{ fontFamily: "'ChulaCharasNew', serif" }}
                 >
-                  บทความ
+                  บทความที่บันทึกไว้
                 </span>
+                {bookmarkedIds.length > 0 && (
+                  <span
+                    className="text-[13px] font-bold text-[#DE5D8F] bg-[#FCEFF4] px-2.5 py-0.5 rounded-full"
+                    style={{ fontFamily: "'ChulaCharasNew', serif" }}
+                  >
+                    {savedArticles.length} เรื่อง
+                  </span>
+                )}
               </div>
             </div>
 
-            {/* Right Column: Frame 6463 (Filter Card) */}
-            <div
-              className="w-full sm:w-[432px] min-h-[175px] h-auto sm:h-[175px] bg-white rounded-[16px] p-4 sm:p-[16px_32px] flex flex-col justify-between shrink-0"
-              style={{
-                boxShadow: '0px 25px 50px -12px rgba(0, 0, 0, 0.25)',
-              }}
-            >
-              {/* Title: ตัวกรอง */}
+            {/* Right Column: Clean Sort & Filter Card */}
+            <div className="w-full sm:w-[420px] bg-white border border-[#ECECEC] rounded-[16px] px-6 py-5 flex flex-col gap-4 shrink-0 shadow-[0px_4px_16px_-4px_rgba(0,0,0,0.06)]">
               <h3
-                className="text-[18px] font-bold text-black text-center leading-[24px] m-0"
+                className="text-[16px] font-bold text-[#404041] border-b border-[#ECECEC] pb-2.5 m-0"
                 style={{ fontFamily: "'ChulaCharasNew', serif" }}
               >
-                ตัวกรอง
+                จัดเรียงบทความ
               </h3>
 
-              {/* Frame 6469: Two Columns */}
-              <div className="flex flex-row justify-between items-start gap-4 sm:gap-[60px] w-full">
+              <div className="grid grid-cols-2 gap-6 w-full">
                 {/* Col 1: วันที่บันทึก */}
-                <div className="flex flex-col items-start gap-[9px] min-w-[126px]">
+                <div className="flex flex-col items-start gap-2.5">
                   <span
-                    className="text-[15px] font-bold text-black text-center w-full leading-[22px]"
+                    className="text-[13px] font-bold text-[#99999A] leading-[18px]"
                     style={{ fontFamily: "'ChulaCharasNew', serif" }}
                   >
                     วันที่บันทึก
@@ -458,56 +456,60 @@ export default function ArticlesPage() {
                   <button
                     type="button"
                     onClick={() => setSavedSortBy('saved_newest')}
-                    className="flex items-center gap-[11px] cursor-pointer bg-transparent border-none p-0 group"
+                    className="flex items-center gap-2.5 cursor-pointer bg-transparent border-none p-0 group"
                   >
                     <div
-                      className={`w-[20px] h-[20px] rounded-[4px] border flex items-center justify-center transition-colors ${
-                        savedSortBy === 'saved_newest'
-                          ? 'bg-[#E57DA5] border-[#E57DA5]'
-                          : 'bg-[#F7F8F9] border-[#545455]'
-                      }`}
+                      className={`w-[18px] h-[18px] rounded-full border flex items-center justify-center transition-colors ${savedSortBy === 'saved_newest'
+                          ? 'bg-[#DE5D8F] border-[#DE5D8F]'
+                          : 'bg-white border-[#BBBBBB] group-hover:border-[#DE5D8F]'
+                        }`}
                     >
                       {savedSortBy === 'saved_newest' && (
-                        <Check size={14} className="text-white stroke-[3]" />
+                        <Check size={11} className="text-white stroke-[3]" />
                       )}
                     </div>
                     <span
-                      className="text-[14px] text-black leading-[20px]"
+                      className={`text-[14px] leading-[20px] transition-colors ${savedSortBy === 'saved_newest'
+                          ? 'text-[#404041] font-bold'
+                          : 'text-[#6D6D6D] group-hover:text-[#404041]'
+                        }`}
                       style={{ fontFamily: "'ChulaCharasNew', serif" }}
                     >
-                      เรียงจากใหม่ที่สุด
+                      ใหม่ที่สุดก่อน
                     </span>
                   </button>
 
                   <button
                     type="button"
                     onClick={() => setSavedSortBy('saved_oldest')}
-                    className="flex items-center gap-[11px] cursor-pointer bg-transparent border-none p-0 group"
+                    className="flex items-center gap-2.5 cursor-pointer bg-transparent border-none p-0 group"
                   >
                     <div
-                      className={`w-[20px] h-[20px] rounded-[4px] border flex items-center justify-center transition-colors ${
-                        savedSortBy === 'saved_oldest'
-                          ? 'bg-[#E57DA5] border-[#E57DA5]'
-                          : 'bg-[#F7F8F9] border-[#545455]'
-                      }`}
+                      className={`w-[18px] h-[18px] rounded-full border flex items-center justify-center transition-colors ${savedSortBy === 'saved_oldest'
+                          ? 'bg-[#DE5D8F] border-[#DE5D8F]'
+                          : 'bg-white border-[#BBBBBB] group-hover:border-[#DE5D8F]'
+                        }`}
                     >
                       {savedSortBy === 'saved_oldest' && (
-                        <Check size={14} className="text-white stroke-[3]" />
+                        <Check size={11} className="text-white stroke-[3]" />
                       )}
                     </div>
                     <span
-                      className="text-[14px] text-black leading-[20px]"
+                      className={`text-[14px] leading-[20px] transition-colors ${savedSortBy === 'saved_oldest'
+                          ? 'text-[#404041] font-bold'
+                          : 'text-[#6D6D6D] group-hover:text-[#404041]'
+                        }`}
                       style={{ fontFamily: "'ChulaCharasNew', serif" }}
                     >
-                      เรียงจากเก่าที่สุด
+                      เก่าที่สุดก่อน
                     </span>
                   </button>
                 </div>
 
                 {/* Col 2: วันที่โพสต์ */}
-                <div className="flex flex-col items-start gap-[9px] min-w-[126px]">
+                <div className="flex flex-col items-start gap-2.5">
                   <span
-                    className="text-[15px] font-bold text-black text-center w-full leading-[22px]"
+                    className="text-[13px] font-bold text-[#99999A] leading-[18px]"
                     style={{ fontFamily: "'ChulaCharasNew', serif" }}
                   >
                     วันที่โพสต์
@@ -516,48 +518,52 @@ export default function ArticlesPage() {
                   <button
                     type="button"
                     onClick={() => setSavedSortBy('post_newest')}
-                    className="flex items-center gap-[11px] cursor-pointer bg-transparent border-none p-0 group"
+                    className="flex items-center gap-2.5 cursor-pointer bg-transparent border-none p-0 group"
                   >
                     <div
-                      className={`w-[20px] h-[20px] rounded-[4px] border flex items-center justify-center transition-colors ${
-                        savedSortBy === 'post_newest'
-                          ? 'bg-[#E57DA5] border-[#E57DA5]'
-                          : 'bg-[#F7F8F9] border-[#545455]'
-                      }`}
+                      className={`w-[18px] h-[18px] rounded-full border flex items-center justify-center transition-colors ${savedSortBy === 'post_newest'
+                          ? 'bg-[#DE5D8F] border-[#DE5D8F]'
+                          : 'bg-white border-[#BBBBBB] group-hover:border-[#DE5D8F]'
+                        }`}
                     >
                       {savedSortBy === 'post_newest' && (
-                        <Check size={14} className="text-white stroke-[3]" />
+                        <Check size={11} className="text-white stroke-[3]" />
                       )}
                     </div>
                     <span
-                      className="text-[14px] text-black leading-[20px]"
+                      className={`text-[14px] leading-[20px] transition-colors ${savedSortBy === 'post_newest'
+                          ? 'text-[#404041] font-bold'
+                          : 'text-[#6D6D6D] group-hover:text-[#404041]'
+                        }`}
                       style={{ fontFamily: "'ChulaCharasNew', serif" }}
                     >
-                      เรียงจากใหม่ที่สุด
+                      ใหม่ที่สุดก่อน
                     </span>
                   </button>
 
                   <button
                     type="button"
                     onClick={() => setSavedSortBy('post_oldest')}
-                    className="flex items-center gap-[11px] cursor-pointer bg-transparent border-none p-0 group"
+                    className="flex items-center gap-2.5 cursor-pointer bg-transparent border-none p-0 group"
                   >
                     <div
-                      className={`w-[20px] h-[20px] rounded-[4px] border flex items-center justify-center transition-colors ${
-                        savedSortBy === 'post_oldest'
-                          ? 'bg-[#E57DA5] border-[#E57DA5]'
-                          : 'bg-[#F7F8F9] border-[#545455]'
-                      }`}
+                      className={`w-[18px] h-[18px] rounded-full border flex items-center justify-center transition-colors ${savedSortBy === 'post_oldest'
+                          ? 'bg-[#DE5D8F] border-[#DE5D8F]'
+                          : 'bg-white border-[#BBBBBB] group-hover:border-[#DE5D8F]'
+                        }`}
                     >
                       {savedSortBy === 'post_oldest' && (
-                        <Check size={14} className="text-white stroke-[3]" />
+                        <Check size={11} className="text-white stroke-[3]" />
                       )}
                     </div>
                     <span
-                      className="text-[14px] text-black leading-[20px]"
+                      className={`text-[14px] leading-[20px] transition-colors ${savedSortBy === 'post_oldest'
+                          ? 'text-[#404041] font-bold'
+                          : 'text-[#6D6D6D] group-hover:text-[#404041]'
+                        }`}
                       style={{ fontFamily: "'ChulaCharasNew', serif" }}
                     >
-                      เรียงจากเก่าที่สุด
+                      เก่าที่สุดก่อน
                     </span>
                   </button>
                 </div>
@@ -565,12 +571,27 @@ export default function ArticlesPage() {
             </div>
           </div>
 
-          {/* Cards List: Frame blog banner (1056px wide, 44px gap) */}
-          <div className="w-full flex flex-col gap-[44px] items-center">
+          {/* Cards List / Clean Empty State */}
+          <div className="w-full flex flex-col gap-[44px] items-center border-t border-[#ECECEC] pt-10">
             {savedLoading ? (
               <div className="w-full max-w-[1056px] flex flex-col gap-6 animate-pulse">
                 <div className="w-full h-[280px] rounded-[16px] bg-gray-100" />
                 <div className="w-full h-[280px] rounded-[16px] bg-gray-100" />
+              </div>
+            ) : savedError ? (
+              <div className="flex flex-col items-center justify-center py-14 px-4 text-center w-full">
+                <h3
+                  className="text-[20px] font-bold text-[#404041] mb-2"
+                  style={{ fontFamily: "'ChulaCharasNew', serif" }}
+                >
+                  ไม่สามารถโหลดรายการที่บันทึกไว้ได้ในขณะนี้
+                </h3>
+                <p
+                  className="text-[#6D6D6D] max-w-md text-[15px] leading-relaxed"
+                  style={{ fontFamily: "'ChulaCharasNew', serif" }}
+                >
+                  กรุณาลองใหม่อีกครั้งในภายหลัง
+                </p>
               </div>
             ) : savedArticles.length > 0 ? (
               <div className="w-full flex flex-col gap-[44px] items-center">
@@ -582,66 +603,96 @@ export default function ArticlesPage() {
                   />
                 ))}
               </div>
+            ) : savedSearchQuery.trim() !== '' ? (
+              <div className="flex flex-col items-center justify-center py-14 px-4 text-center w-full">
+                <Search size={44} className="text-[#D0D0D1] mb-4" strokeWidth={1.75} />
+                <h3
+                  className="text-[20px] font-bold text-[#404041] mb-2"
+                  style={{ fontFamily: "'ChulaCharasNew', serif" }}
+                >
+                  ไม่พบบทความ
+                </h3>
+                <p
+                  className="text-[#6D6D6D] max-w-md text-[15px] mb-5 leading-relaxed"
+                  style={{ fontFamily: "'ChulaCharasNew', serif" }}
+                >
+                  ไม่พบบทความที่บันทึกไว้ที่ตรงกับ &ldquo;{savedSearchQuery.trim()}&rdquo; ลองใช้คำค้นหาอื่น
+                </p>
+                <button
+                  type="button"
+                  onClick={() => setSavedSearchQuery('')}
+                  className="px-6 py-2.5 bg-[#E992B4] hover:bg-[#DE5D8F] text-white font-bold rounded-full transition-all cursor-pointer active:scale-95 text-[14px] border-none shadow-xs"
+                  style={{ fontFamily: "'ChulaCharasNew', serif" }}
+                >
+                  ล้างคำค้นหา
+                </button>
+              </div>
             ) : (
-                <div className="flex flex-col items-center justify-center py-20 text-center bg-[#FDF8FA]/30 border border-dashed border-pink-200 rounded-[24px] w-full max-w-[1056px] px-4">
-                  <BookmarkX size={64} className="text-pink-300 mb-4" />
-                  <h3
-                    className="text-[24px] font-bold text-gray-700 mb-2"
-                    style={{ fontFamily: "'ChulaCharasNew', serif" }}
-                  >
-                    ยังไม่มีบทความที่บันทึกไว้
-                  </h3>
-                  <p
-                    className="text-gray-400 max-w-sm text-[16px] mb-6 leading-relaxed"
-                    style={{ fontFamily: "'ChulaCharasNew', serif" }}
-                  >
-                    คุณสามารถบันทึกบทความที่สนใจเพื่อกลับมาอ่านภายหลังได้
-                  </p>
-                  <button
-                    onClick={() => {
-                      if (searchParams.get('tab') === 'saved') {
-                        setSearchParams((prev) => {
-                          prev.delete('tab');
-                          return prev;
-                        });
-                      } else {
-                        navigate('/articles');
-                      }
-                    }}
-                    className="px-6 py-2.5 bg-[#DE5D8F] hover:bg-[#d44d80] text-white font-bold rounded-lg transition-all cursor-pointer active:scale-95 text-[18px] border-none shadow-sm"
-                    style={{ fontFamily: "'ChulaCharasNew', serif" }}
-                  >
-                    สำรวจบทความ
-                  </button>
+              <div className="flex flex-col items-center justify-center py-14 px-4 text-center w-full">
+                <div className="w-16 h-16 rounded-full bg-[#FCEFF4] flex items-center justify-center mb-4">
+                  <BookmarkX size={30} className="text-[#DE5D8F]" strokeWidth={1.8} />
                 </div>
-              )}
-            </div>
-
-          {/* Bottom Action Button: ไปที่หน้าบทความ (Frame button matching Figma) */}
-          <div className="w-full max-w-[1056px] mx-auto flex justify-end mt-[20px]">
-            <button
-              type="button"
-              onClick={() => {
-                if (searchParams.get('tab') === 'saved') {
-                  setSearchParams((prev) => {
-                    prev.delete('tab');
-                    return prev;
-                  });
-                } else {
-                  navigate('/articles');
-                }
-              }}
-              className="w-[253px] min-w-[158px] h-[58px] rounded-[8px] bg-[#DE5D8F] hover:bg-[#d44d80] active:scale-98 transition-all flex items-center justify-center gap-[8px] cursor-pointer border-none shadow-sm group"
-            >
-              <span
-                className="text-[18px] md:text-[20px] font-bold text-white leading-[26px]"
-                style={{ fontFamily: "'ChulaCharasNew', serif" }}
-              >
-                ไปที่หน้าบทความ
-              </span>
-              <ArrowRight size={24} className="text-white group-hover:translate-x-1 transition-transform" />
-            </button>
+                <h3
+                  className="text-[22px] font-bold text-[#404041] mb-2"
+                  style={{ fontFamily: "'ChulaCharasNew', serif" }}
+                >
+                  ยังไม่มีบทความที่บันทึกไว้
+                </h3>
+                <p
+                  className="text-[#6D6D6D] max-w-md text-[15px] mb-6 leading-relaxed"
+                  style={{ fontFamily: "'ChulaCharasNew', serif" }}
+                >
+                  กดไอคอนบันทึกบนบทความที่สนใจ เพื่อเก็บไว้อ่านภายหลังได้ที่นี่
+                </p>
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (searchParams.get('tab') === 'saved') {
+                      setSearchParams((prev) => {
+                        prev.delete('tab');
+                        return prev;
+                      });
+                    } else {
+                      navigate('/articles');
+                    }
+                  }}
+                  className="px-7 py-3 bg-[#DE5D8F] hover:bg-[#CA5582] text-white font-bold rounded-[10px] transition-all cursor-pointer active:scale-95 text-[16px] border-none shadow-xs inline-flex items-center gap-2 group"
+                  style={{ fontFamily: "'ChulaCharasNew', serif" }}
+                >
+                  <span>สำรวจบทความ</span>
+                  <ArrowRight size={18} className="group-hover:translate-x-1 transition-transform" />
+                </button>
+              </div>
+            )}
           </div>
+
+          {/* Bottom Action Button — shown only when user has saved articles to avoid duplicate CTA */}
+          {savedArticles.length > 0 && (
+            <div className="w-full max-w-[1056px] mx-auto flex justify-end mt-2">
+              <button
+                type="button"
+                onClick={() => {
+                  if (searchParams.get('tab') === 'saved') {
+                    setSearchParams((prev) => {
+                      prev.delete('tab');
+                      return prev;
+                    });
+                  } else {
+                    navigate('/articles');
+                  }
+                }}
+                className="px-7 h-[50px] rounded-[10px] bg-[#DE5D8F] hover:bg-[#CA5582] active:scale-98 transition-all flex items-center justify-center gap-2 cursor-pointer border-none shadow-xs group"
+              >
+                <span
+                  className="text-[16px] md:text-[17px] font-bold text-white"
+                  style={{ fontFamily: "'ChulaCharasNew', serif" }}
+                >
+                  ไปที่หน้าบทความ
+                </span>
+                <ArrowRight size={20} className="text-white group-hover:translate-x-1 transition-transform" />
+              </button>
+            </div>
+          )}
         </div>
 
         {/* Footer */}
@@ -782,16 +833,15 @@ export default function ArticlesPage() {
             <button
               type="button"
               onClick={refetchArticles}
-              className="mt-5 px-6 py-2.5 rounded-full bg-[#DE5D8F] hover:bg-[#CA5582] text-white text-[14px] font-serif font-bold border-none cursor-pointer transition-colors shadow-xs"
+              className="mt-5 px-6 py-2.5 rounded-full bg-[#E992B4] hover:bg-[#DE5D8F] text-white text-[14px] font-serif font-bold border-none cursor-pointer transition-colors shadow-xs"
             >
               {t('retry', { defaultValue: 'ลองใหม่อีกครั้ง' })}
             </button>
           </div>
         ) : currentArticles.length > 0 ? (
           <div
-            className={`grid grid-cols-1 md:grid-cols-2 gap-6 w-full justify-items-center transition-opacity duration-200 ${
-              articlesFetching ? 'opacity-65' : 'opacity-100'
-            }`}
+            className={`grid grid-cols-1 md:grid-cols-2 gap-6 w-full justify-items-center transition-opacity duration-200 ${articlesFetching ? 'opacity-65' : 'opacity-100'
+              }`}
           >
             {currentArticles.map((article) => (
               <ArticleCard
@@ -812,7 +862,7 @@ export default function ArticlesPage() {
                       : prev.filter((bid) => bid !== id);
                     try {
                       localStorage.setItem('bookmarked_articles', JSON.stringify(updated));
-                    } catch {}
+                    } catch { }
                     return updated;
                   });
                 }}
@@ -824,33 +874,28 @@ export default function ArticlesPage() {
             <Search size={48} className="text-[#D0D0D1] mb-4" strokeWidth={1.75} />
             <h3 className="text-[20px] font-bold text-[#404041] font-serif mb-2">
               {searchQuery.trim() || selectedCategory !== 'all'
-                ? t('no_results_title', {
-                    defaultValue: 'ไม่พบบทความที่ตรงกับเงื่อนไข',
-                  })
-                : t('no_articles_title', {
-                    defaultValue: 'ยังไม่มีบทความในขณะนี้',
-                  })}
+                ? t('no_results_title', { defaultValue: 'ไม่พบบทความ' })
+                : t('no_articles_title', { defaultValue: 'ไม่พบบทความ' })}
             </h3>
             <p className="text-[#6D6D6D] max-w-md text-[15px] font-serif leading-relaxed break-words">
               {searchQuery.trim()
                 ? t('no_results_query_desc', {
-                    query: searchQuery.trim(),
-                    defaultValue: `ไม่พบบทความที่ตรงกับ "${searchQuery.trim()}" ลองใช้คำค้นหาอื่นหรือดูบทความทั้งหมด`,
-                  })
+                  query: searchQuery.trim(),
+                  defaultValue: `ไม่พบบทความที่ตรงกับ "${searchQuery.trim()}" ลองใช้คำค้นหาอื่นหรือดูบทความทั้งหมด`,
+                })
                 : selectedCategory !== 'all'
                   ? t('no_results_desc', {
-                      defaultValue: 'ลองเปลี่ยนคำค้นหา หรือเลือกดูบทความจากปีอื่น',
-                    })
+                    defaultValue: 'ลองเปลี่ยนคำค้นหา หรือเลือกดูบทความจากปีอื่น',
+                  })
                   : t('no_articles_desc', {
-                      defaultValue:
-                        'ติดตามบทความและเรื่องราวใหม่ ๆ จากชมรมสาราณียกรได้เร็ว ๆ นี้',
-                    })}
+                    defaultValue: 'ยังไม่มีบทความที่เผยแพร่ในขณะนี้',
+                  })}
             </p>
             {(searchQuery.trim() || selectedCategory !== 'all') && (
               <button
                 type="button"
                 onClick={handleClearFilters}
-                className="mt-5 px-6 py-2.5 rounded-full bg-[#DE5D8F] hover:bg-[#CA5582] text-white text-[14px] font-serif font-bold border-none cursor-pointer transition-colors shadow-xs"
+                className="mt-5 px-6 py-2.5 rounded-full bg-[#E992B4] hover:bg-[#DE5D8F] text-white text-[14px] font-serif font-bold border-none cursor-pointer transition-colors shadow-xs"
               >
                 {t('clear_filters', { defaultValue: 'ดูบทความทั้งหมด' })}
               </button>

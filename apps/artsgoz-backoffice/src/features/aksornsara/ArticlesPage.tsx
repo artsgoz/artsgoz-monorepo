@@ -7,12 +7,12 @@ import {
   Trash2,
   ExternalLink,
   Plus,
-  ChevronLeft,
-  ChevronRight,
   AlertTriangle,
 } from 'lucide-react';
+import { Pagination } from '@artsgoz/design-system';
 import { AksornsaraLayout } from './AksornsaraLayout';
 import { articlesService, BackofficeArticle } from './services/articlesService';
+import { getPublicArticleUrl } from './services/apiClient';
 import articleThumbFallback from '../../assets/article_thumb.png';
 
 const toBuddhistYear = (yearStr?: string | number): string => {
@@ -75,15 +75,23 @@ export function ArticlesPage() {
     null,
   );
 
-  // Load articles from articlesService
+  // Load articles from real backend via articlesService
   const [articlesList, setArticlesList] = useState<BackofficeArticle[]>(() =>
     articlesService.getAll(),
   );
+  const [isLoading, setIsLoading] = useState<boolean>(() =>
+    articlesService.isLoading(),
+  );
+  const [loadError, setLoadError] = useState<string | null>(() =>
+    articlesService.getError(),
+  );
 
   useEffect(() => {
-    articlesService.syncWithApi();
+    void articlesService.syncWithApi();
     return articlesService.subscribe(() => {
       setArticlesList(articlesService.getAll());
+      setIsLoading(articlesService.isLoading());
+      setLoadError(articlesService.getError());
     });
   }, []);
 
@@ -182,19 +190,8 @@ export function ArticlesPage() {
   };
 
   const getArticleViewUrl = (item: BackofficeArticle) => {
-    const slugOrId = item.slug || item.id;
     if (item.url && item.url.startsWith('http')) return item.url;
-    const envUrl = (import.meta as any).env?.VITE_FRONTEND_URL;
-    if (envUrl) {
-      return `${envUrl.replace(/\/$/, '')}/articles/${slugOrId}`;
-    }
-    if (typeof window !== 'undefined') {
-      if (window.location.hostname.includes('backoffice')) {
-        const feHost = window.location.hostname.replace('backoffice', 'aksornsara');
-        return `${window.location.protocol}//${feHost}/articles/${slugOrId}`;
-      }
-    }
-    return `http://localhost:4200/articles/${slugOrId}`;
+    return getPublicArticleUrl(item.slug || item.id);
   };
 
   return (
@@ -503,7 +500,15 @@ export function ArticlesPage() {
                 </tr>
               </thead>
               <tbody>
-                {paginatedArticles.length > 0 ? (
+                {isLoading ? (
+                  Array.from({ length: 5 }).map((_, idx) => (
+                    <tr key={`sk-${idx}`} className="animate-pulse">
+                      <td colSpan={7} className="py-4 px-6">
+                        <div className="h-5 bg-gray-100 rounded w-full" />
+                      </td>
+                    </tr>
+                  ))
+                ) : paginatedArticles.length > 0 ? (
                   paginatedArticles.map((item, idx) => (
                     <tr
                       key={item.id}
@@ -621,13 +626,31 @@ export function ArticlesPage() {
                       </td>
                     </tr>
                   ))
+                ) : loadError ? (
+                  <tr>
+                    <td colSpan={7} className="py-14 px-6 text-center font-serif">
+                      <p className="text-[#404041] font-bold text-[17px] m-0">
+                        ไม่สามารถโหลดข้อมูลบทความจากระบบได้ในขณะนี้
+                      </p>
+                      <p className="text-[#6D6D6D] text-[14px] mt-1 mb-4">
+                        กรุณาตรวจสอบการเชื่อมต่อ Backend แล้วลองใหม่อีกครั้ง
+                      </p>
+                      <button
+                        type="button"
+                        onClick={() => void articlesService.syncWithApi(true)}
+                        className="px-5 py-2 rounded-full bg-[#E992B4] hover:bg-[#DE5D8F] text-white font-bold text-[14px] border-none cursor-pointer transition-colors shadow-xs"
+                      >
+                        ลองใหม่อีกครั้ง
+                      </button>
+                    </td>
+                  </tr>
                 ) : (
                   <tr>
                     <td
                       colSpan={7}
-                      className="py-12 text-center text-gray-400 font-serif text-[16px]"
+                      className="py-12 text-center text-[#6D6D6D] font-serif text-[16px]"
                     >
-                      ไม่พบบทความที่ค้นหา
+                      ไม่พบบทความ
                     </td>
                   </tr>
                 )}
@@ -644,49 +667,12 @@ export function ArticlesPage() {
           </span>
 
           {totalPages > 1 && (
-            <div className="flex items-center gap-1.5">
-              <button
-                type="button"
-                onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
-                disabled={currentPage === 1}
-                className="w-8 h-8 rounded-[6px] border border-[#DFDFE0] flex items-center justify-center text-gray-600 hover:bg-gray-50 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer bg-white"
-              >
-                <ChevronLeft size={16} />
-              </button>
-
-              {Array.from({ length: Math.min(5, totalPages) }, (_, i) => {
-                let p = i + 1;
-                if (totalPages > 5 && currentPage > 3) {
-                  p = currentPage - 2 + i;
-                  if (p > totalPages) p = totalPages - 4 + i;
-                }
-                return (
-                  <button
-                    key={p}
-                    type="button"
-                    onClick={() => setCurrentPage(p)}
-                    className={`w-8 h-8 rounded-[6px] font-serif font-bold text-[13px] border cursor-pointer transition-colors ${
-                      currentPage === p
-                        ? 'bg-[#E992B4] text-white border-[#E992B4]'
-                        : 'bg-white text-gray-700 border-[#DFDFE0] hover:bg-gray-50'
-                    }`}
-                  >
-                    {p}
-                  </button>
-                );
-              })}
-
-              <button
-                type="button"
-                onClick={() =>
-                  setCurrentPage((p) => Math.min(totalPages, p + 1))
-                }
-                disabled={currentPage === totalPages}
-                className="w-8 h-8 rounded-[6px] border border-[#DFDFE0] flex items-center justify-center text-gray-600 hover:bg-gray-50 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer bg-white"
-              >
-                <ChevronRight size={16} />
-              </button>
-            </div>
+            <Pagination
+              currentPage={currentPage}
+              totalPages={totalPages}
+              onPageChange={setCurrentPage}
+              className="w-auto mt-0"
+            />
           )}
         </div>
       </div>

@@ -5,6 +5,7 @@ export interface PaginationProps {
   currentPage: number;
   totalPages: number;
   onPageChange: (page: number) => void;
+  className?: string;
 }
 
 function getVisiblePages(currentPage: number, totalPages: number): (number | string)[] {
@@ -46,6 +47,7 @@ export function Pagination({
   currentPage,
   totalPages,
   onPageChange,
+  className = 'w-full mt-8',
 }: PaginationProps) {
   const visiblePages = getVisiblePages(currentPage, totalPages);
 
@@ -58,7 +60,7 @@ export function Pagination({
   };
 
   return (
-    <div className="flex items-center justify-center gap-2 w-full mt-8">
+    <div className={`flex items-center justify-center gap-2 ${className}`}>
       {/* Left Chevron Button */}
       <IconButton
         icon={<ChevronLeft size={16} />}

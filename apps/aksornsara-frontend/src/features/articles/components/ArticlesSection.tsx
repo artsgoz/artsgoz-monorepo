@@ -40,9 +40,11 @@ export function ArticlesSection() {
       )}
 
       {!loading && !error && articles.length === 0 && (
-        <p className="text-[#6D6D6D] font-serif text-[16px]">
-          ยังไม่มีบทความที่เผยแพร่
-        </p>
+        <div className="flex flex-col items-center justify-center py-12 px-4 text-center w-full">
+          <p className="text-[#404041] font-serif font-bold text-[18px]">
+            ไม่พบบทความ
+          </p>
+        </div>
       )}
 
       {/* Mobile & Tablet (< xl / < 1244px): Horizontal Scroll Row */}

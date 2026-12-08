@@ -4,13 +4,14 @@ import {
   Search,
   Download,
   SlidersHorizontal,
-  ChevronLeft,
-  ChevronRight,
   X,
   ExternalLink,
+  PenSquare,
 } from 'lucide-react';
+import { Pagination } from '@artsgoz/design-system';
 import { AksornsaraLayout } from './AksornsaraLayout';
 import { articlesService } from './services/articlesService';
+import { getPublicArticleUrl } from './services/apiClient';
 import articleThumbFallback from '../../assets/article_thumb.png';
 
 interface RadioOptionProps {
@@ -673,24 +674,29 @@ export function PublishedArticlesPage() {
                           color: '#1A1C1C',
                         }}
                       >
-                        <div className="flex items-center justify-center gap-2.5">
+                        <div className="flex items-center justify-center gap-2">
                           <span>{(article.views ?? 0).toLocaleString()}</span>
                           <button
                             type="button"
                             onClick={(e) => {
                               e.stopPropagation();
-                              try {
-                                const encoded = btoa(unescape(encodeURIComponent(JSON.stringify(article))));
-                                window.open(`http://localhost:4200/articles/${article.slug || article.id}?sync_article=${encodeURIComponent(encoded)}`, '_blank');
-                              } catch {
-                                window.open(`http://localhost:4200/articles/${article.slug || article.id}`, '_blank');
-                              }
+                              navigate(`/aksornsara/create?id=${article.id}`);
                             }}
-                            className="p-1 rounded hover:bg-pink-100 text-[#DE5D8F] transition-colors border-none bg-transparent cursor-pointer shrink-0"
-                            title="เปิดดูบทความในหน้าบ้าน (localhost:4200)"
+                            className="p-1 rounded hover:bg-[#FCEFF4] text-gray-500 hover:text-[#DE5D8F] transition-colors border-none bg-transparent cursor-pointer shrink-0"
+                            title="แก้ไขบทความ"
+                          >
+                            <PenSquare size={16} />
+                          </button>
+                          <a
+                            href={getPublicArticleUrl(article.slug || article.id)}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            onClick={(e) => e.stopPropagation()}
+                            className="p-1 rounded hover:bg-[#FCEFF4] text-[#DE5D8F] transition-colors shrink-0 inline-flex items-center"
+                            title="เปิดดูบทความบนหน้าบ้าน"
                           >
                             <ExternalLink size={16} />
-                          </button>
+                          </a>
                         </div>
                       </td>
                     </tr>
@@ -719,58 +725,22 @@ export function PublishedArticlesPage() {
         <div
           className="w-full bg-white flex items-center justify-between gap-4 flex-wrap"
           style={{
-            height: 57,
+            minHeight: 57,
             borderRadius: 8,
             border: '1px solid #D9E3F4',
             boxShadow: '0px 4px 4px rgba(0, 0, 0, 0.25)',
-            padding: '16px 24px',
+            padding: '12px 24px',
           }}
         >
           {/* Pagination buttons */}
-          <div className="flex items-center gap-1.5">
+          <div className="flex items-center">
             {totalPages > 1 && (
-              <>
-                <button
-                  type="button"
-                  onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
-                  disabled={currentPage === 1}
-                  className="w-8 h-8 rounded-[6px] border border-[#DFDFE0] flex items-center justify-center text-gray-600 hover:bg-gray-50 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer bg-white"
-                >
-                  <ChevronLeft size={16} />
-                </button>
-
-                {Array.from({ length: Math.min(5, totalPages) }, (_, i) => {
-                  let p = i + 1;
-                  if (totalPages > 5 && currentPage > 3) {
-                    p = currentPage - 2 + i;
-                    if (p > totalPages) p = totalPages - 4 + i;
-                  }
-                  return (
-                    <button
-                      key={p}
-                      type="button"
-                      onClick={() => setCurrentPage(p)}
-                      className={`w-8 h-8 rounded-[6px] font-bold text-[14px] border cursor-pointer transition-colors ${
-                        currentPage === p
-                          ? 'bg-[#E992B4] text-white border-[#E992B4]'
-                          : 'bg-white text-gray-700 border-[#DFDFE0] hover:bg-gray-50'
-                      }`}
-                      style={{ fontFamily: 'ChulaCharasNew, sans-serif' }}
-                    >
-                      {p}
-                    </button>
-                  );
-                })}
-
-                <button
-                  type="button"
-                  onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
-                  disabled={currentPage === totalPages}
-                  className="w-8 h-8 rounded-[6px] border border-[#DFDFE0] flex items-center justify-center text-gray-600 hover:bg-gray-50 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer bg-white"
-                >
-                  <ChevronRight size={16} />
-                </button>
-              </>
+              <Pagination
+                currentPage={currentPage}
+                totalPages={totalPages}
+                onPageChange={setCurrentPage}
+                className="w-auto mt-0"
+              />
             )}
           </div>
 

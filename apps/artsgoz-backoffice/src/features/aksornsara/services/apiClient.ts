@@ -37,15 +37,24 @@ export interface ArticleDto {
   content: string;
   excerpt: string;
   cover_image_url: string;
-  status: 'draft' | 'published' | 'archived';
-  category_id?: number;
+  image_url?: string;
+  status: 'draft' | 'published' | 'pending' | 'archived';
+  visibility?: 'public' | 'private';
+  category_id?: number | string;
+  category?: string;
+  categories?: string[];
   category_name?: string;
   tags?: Array<{ id: number; name: string; slug: string }> | string[];
+  references?: string[];
+  meta_title?: string;
+  meta_description?: string;
+  seo_meta_description?: string;
   author_name: string;
   writer_credit?: string;
   proofreader_credit?: string;
   illustrator_credit?: string;
-  view_count: number;
+  view_count?: number;
+  views_count?: number;
   published_at: string | null;
   created_at: string;
   updated_at: string;
@@ -73,12 +82,48 @@ export interface TopArticleDto {
   published_at: string;
 }
 
+export class ApiHttpError extends Error {
+  public readonly status: number;
+  public readonly code?: string;
+
+  constructor(message: string, status: number, code?: string) {
+    super(message);
+    this.name = 'ApiHttpError';
+    this.status = status;
+    this.code = code;
+  }
+}
+
+export function getPublicArticleUrl(slugOrId: string): string {
+  const cleanSlug = encodeURIComponent(slugOrId.trim());
+  const envUrl =
+    (import.meta.env.VITE_AKSORNSARA_FRONTEND_URL as string | undefined) ||
+    (import.meta.env.VITE_FRONTEND_URL as string | undefined);
+  if (envUrl) {
+    return `${envUrl.replace(/\/$/, '')}/articles/${cleanSlug}`;
+  }
+  if (typeof window !== 'undefined') {
+    if (window.location.hostname.includes('backoffice')) {
+      const feHost = window.location.hostname.replace(
+        'backoffice',
+        'aksornsara',
+      );
+      return `${window.location.protocol}//${feHost}/articles/${cleanSlug}`;
+    }
+  }
+  return `http://localhost:4202/articles/${cleanSlug}`;
+}
+
 const API_BASE = (
   (import.meta.env.VITE_AKSORNSARA_API_URL as string) ||
   (import.meta.env.VITE_API_BASE_URL as string) ||
   API_BASE_URL ||
-  'http://localhost:3000/api/v1'
+  ''
 ).replace(/\/$/, '');
+
+export function isAdminApiConfigured(): boolean {
+  return Boolean(API_BASE);
+}
 
 async function request<T>(
   endpoint: string,
@@ -87,16 +132,11 @@ async function request<T>(
   if (!API_BASE) throw new Error('VITE_API_BASE_URL is not configured.');
   const url = `${API_BASE}${endpoint.startsWith('/') ? endpoint : `/${endpoint}`}`;
 
-  let token = 'mock.jwt.admin';
+  let token = '';
   if (auth.currentUser) {
     try {
       token = await auth.currentUser.getIdToken();
     } catch {}
-  } else if (typeof window !== 'undefined') {
-    token =
-      localStorage.getItem('firebase_token') ||
-      localStorage.getItem('token') ||
-      'mock.jwt.admin';
   }
   const headers: Record<string, string> = {
     ...(options.body instanceof FormData
@@ -118,10 +158,12 @@ async function request<T>(
 
   if (!response.ok) {
     const errorData = await response.json().catch(() => ({}));
-    throw new Error(
-      errorData?.error?.message ||
-        `API Error: ${response.status} ${response.statusText}`,
-    );
+    const errCode = errorData?.error?.code as string | undefined;
+    const errMessage =
+      (errorData?.error?.message as string | undefined) ||
+      (errorData?.message as string | undefined) ||
+      `API Error: ${response.status} ${response.statusText}`;
+    throw new ApiHttpError(errMessage, response.status, errCode);
   }
 
   return response.json() as Promise<T>;
@@ -153,29 +195,67 @@ export const aksornsaraApi = {
     );
   },
 
-  async getArticleById(id: number | string): Promise<ApiResponse<ArticleDto>> {
-    return request<ApiResponse<ArticleDto>>(`/admin/articles/${id}`);
+  /**
+   * Fetches all admin articles across backend pages (respecting artsgoz-backend's 100/page cap).
+   */
+  async getAllArticles(): Promise<ArticleDto[]> {
+    const first = await this.getArticles({
+      page: 1,
+      limit: 100,
+      sort_by: 'published_at',
+      order: 'desc',
+    });
+    let all = Array.isArray(first.data) ? [...first.data] : [];
+    const totalPages = Math.min(
+      Number(first.pagination?.total_pages ?? 1) || 1,
+      20,
+    );
+    if (totalPages > 1) {
+      const rest = await Promise.all(
+        Array.from({ length: totalPages - 1 }, (_, i) =>
+          this.getArticles({
+            page: i + 2,
+            limit: 100,
+            sort_by: 'published_at',
+            order: 'desc',
+          }),
+        ),
+      );
+      for (const pageRes of rest) {
+        if (Array.isArray(pageRes.data)) {
+          all = all.concat(pageRes.data);
+        }
+      }
+    }
+    return all;
+  },
+
+  async getArticleById(
+    id: number | string,
+  ): Promise<ApiResponse<ArticleDto> & Partial<ArticleDto>> {
+    return request<ApiResponse<ArticleDto> & Partial<ArticleDto>>(
+      `/admin/articles/${encodeURIComponent(String(id))}`,
+    );
   },
 
   async createArticle(
     data: Partial<ArticleDto>,
-  ): Promise<
-    ApiResponse<{ id: number; title: string; slug: string; status: string }>
-  > {
-    return request<
-      ApiResponse<{ id: number; title: string; slug: string; status: string }>
-    >('/admin/articles', {
-      method: 'POST',
-      body: JSON.stringify(data),
-    });
+  ): Promise<ApiResponse<ArticleDto> & Partial<ArticleDto>> {
+    return request<ApiResponse<ArticleDto> & Partial<ArticleDto>>(
+      '/admin/articles',
+      {
+        method: 'POST',
+        body: JSON.stringify(data),
+      },
+    );
   },
 
   async updateArticle(
     id: number | string,
     data: Partial<ArticleDto>,
-  ): Promise<ApiResponse<{ id: number; updated_at: string }>> {
-    return request<ApiResponse<{ id: number; updated_at: string }>>(
-      `/admin/articles/${id}`,
+  ): Promise<ApiResponse<ArticleDto> & Partial<ArticleDto>> {
+    return request<ApiResponse<ArticleDto> & Partial<ArticleDto>>(
+      `/admin/articles/${encodeURIComponent(String(id))}`,
       {
         method: 'PUT',
         body: JSON.stringify(data),
@@ -186,9 +266,9 @@ export const aksornsaraApi = {
   async updateArticleStatus(
     id: number | string,
     status: 'published' | 'draft' | 'archived',
-  ): Promise<ApiResponse<{ id: number; status: string }>> {
-    return request<ApiResponse<{ id: number; status: string }>>(
-      `/admin/articles/${id}/status`,
+  ): Promise<ApiResponse<ArticleDto> & Partial<ArticleDto>> {
+    return request<ApiResponse<ArticleDto> & Partial<ArticleDto>>(
+      `/admin/articles/${encodeURIComponent(String(id))}/status`,
       {
         method: 'PATCH',
         body: JSON.stringify({ status }),
@@ -197,9 +277,12 @@ export const aksornsaraApi = {
   },
 
   async deleteArticle(id: number | string): Promise<ApiResponse<null>> {
-    return request<ApiResponse<null>>(`/admin/articles/${id}`, {
-      method: 'DELETE',
-    });
+    return request<ApiResponse<null>>(
+      `/admin/articles/${encodeURIComponent(String(id))}`,
+      {
+        method: 'DELETE',
+      },
+    );
   },
 
   // ─── DASHBOARD ──────────────────────────────────────────────
@@ -245,27 +328,37 @@ export const aksornsaraApi = {
   // ─── MEDIA UPLOAD ───────────────────────────────────────────
   async uploadMedia(
     file: File | { url: string },
-  ): Promise<ApiResponse<{ url: string; file_name: string }>> {
-    if ('url' in file) {
-      return request<ApiResponse<{ url: string; file_name: string }>>(
-        '/admin/media/upload',
-        {
-          method: 'POST',
-          body: JSON.stringify({ url: file.url }),
-        },
-      );
-    }
+  ): Promise<{ url: string; file_name?: string }> {
+    const res =
+      'url' in file
+        ? await request<
+            ApiResponse<{ url: string; file_name?: string }> & { url?: string }
+          >('/admin/media/upload', {
+            method: 'POST',
+            body: JSON.stringify({ url: file.url }),
+          })
+        : await (() => {
+            const formData = new FormData();
+            formData.append('file', file);
+            return request<
+              ApiResponse<{ url: string; file_name?: string }> & {
+                url?: string;
+              }
+            >('/admin/media/upload', {
+              method: 'POST',
+              body: formData,
+              headers: {},
+            });
+          })();
 
-    const formData = new FormData();
-    formData.append('file', file);
-    return request<ApiResponse<{ url: string; file_name: string }>>(
-      '/admin/media/upload',
-      {
-        method: 'POST',
-        body: formData,
-        headers: {}, // let browser set boundary
-      },
-    );
+    const url = res?.data?.url || res?.url;
+    if (!url) {
+      throw new Error('อัปโหลดรูปภาพไม่สำเร็จ (ไม่พบ URL จากระบบ)');
+    }
+    return {
+      url,
+      file_name: res?.data?.file_name,
+    };
   },
 
   // ─── COMMENTS ───────────────────────────────────────────────
