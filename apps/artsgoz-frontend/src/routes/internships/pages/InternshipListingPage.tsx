@@ -349,6 +349,8 @@ export default function InternshipListingPage() {
                     <InternshipDetailPanel
                       position={selectedPosition}
                       company={resolveCompany(selectedPosition.companyId)}
+                      allPositions={sourcePositions}
+                      resolveCompany={resolveCompany}
                       isEn={isEn}
                       isBookmarked={isBookmarked(selectedPosition.id)}
                       isPositionBookmarked={isBookmarked}
