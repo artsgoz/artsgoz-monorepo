@@ -1,9 +1,60 @@
-import { useState, useCallback } from 'react';
+import { useState, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
+import { cmsApi, type CalendarEventApiItem } from '../../../api/index.js';
 import { buildAgendaData } from '../hooks/useAgenda.js';
-import { getDaysInMonth } from '../constants.js';
+import {
+  formatDateKey,
+  getDaysInMonth,
+  type CalendarEvent,
+} from '../constants.js';
 import { TodayFocusPanel } from './TodayFocusPanel.js';
 import { MiniCalendarPanel } from './MiniCalendarPanel.js';
+
+const TAG_COLOR_MAP: Record<string, string> = {
+  important: '#DE5D8F',
+  academic: '#3B82F6',
+  meeting: '#8B5CF6',
+  activity: '#10B981',
+};
+
+function mapApiEventsByDate(
+  items: CalendarEventApiItem[],
+): Record<string, CalendarEvent[]> {
+  const now = new Date();
+  const todayKey = formatDateKey(now);
+  const tomorrow = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
+  const tomorrowKey = formatDateKey(tomorrow);
+
+  const grouped: Record<string, CalendarEvent[]> = {};
+  for (const item of items) {
+    const key = (item.date || '').slice(0, 10);
+    if (!key) continue;
+    const tags: CalendarEvent['tags'] = [];
+    if (key === todayKey) tags.push('today');
+    else if (key === tomorrowKey) tags.push('tomorrow');
+    if (item.tag === 'important') tags.push('important');
+
+    const timeRange =
+      item.startTime && item.endTime
+        ? `${item.startTime} – ${item.endTime} น.`
+        : item.startTime
+          ? `${item.startTime} น.`
+          : 'ตลอดวัน';
+
+    const mapped: CalendarEvent = {
+      id: item.id,
+      title: item.title,
+      titleEn: item.titleEn || item.title,
+      time: timeRange,
+      location: item.location || 'คณะอักษรศาสตร์ จุฬาฯ',
+      color: TAG_COLOR_MAP[item.tag] || '#DE5D8F',
+      tags,
+    };
+    if (!grouped[key]) grouped[key] = [];
+    grouped[key].push(mapped);
+  }
+  return grouped;
+}
 
 interface AgendaWidgetsProps {
   layout?: 'horizontal' | 'stacked';
@@ -20,45 +71,59 @@ export function AgendaWidgets({
 }: AgendaWidgetsProps = {}) {
   const { t } = useTranslation('home');
 
-  const now = new Date();
-  const [displayYear, setDisplayYear] = useState(now.getFullYear());
-  const [displayMonth, setDisplayMonth] = useState(now.getMonth() + 1);
-  const [selectedDate, setSelectedDate] = useState(now.getDate());
+  const [displayYear, setDisplayYear] = useState(() => new Date().getFullYear());
+  const [displayMonth, setDisplayMonth] = useState(() => new Date().getMonth() + 1);
+  const [selectedDate, setSelectedDate] = useState(() => new Date().getDate());
+  const [apiEventsByDate, setApiEventsByDate] = useState<
+    Record<string, CalendarEvent[]> | null
+  >(null);
 
-  const prevMonth = useCallback(() => {
-    setDisplayMonth((m) => {
-      const nextM = m === 1 ? 12 : m - 1;
-      const nextY = m === 1 ? displayYear - 1 : displayYear;
-      if (m === 1) setDisplayYear(nextY);
-      const maxDay = getDaysInMonth(nextY, nextM);
-      setSelectedDate((d) => Math.min(d, maxDay));
-      return nextM;
-    });
-  }, [displayYear]);
+  useEffect(() => {
+    let active = true;
+    void cmsApi
+      .getEvents()
+      .then((res) => {
+        if (!active || !Array.isArray(res.data) || res.data.length === 0) return;
+        setApiEventsByDate(mapApiEventsByDate(res.data));
+      })
+      .catch(() => {
+        // Keep mock events fallback when backend is unreachable
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
 
-  const nextMonth = useCallback(() => {
-    setDisplayMonth((m) => {
-      const nextM = m === 12 ? 1 : m + 1;
-      const nextY = m === 12 ? displayYear + 1 : displayYear;
-      if (m === 12) setDisplayYear(nextY);
-      const maxDay = getDaysInMonth(nextY, nextM);
-      setSelectedDate((d) => Math.min(d, maxDay));
-      return nextM;
-    });
-  }, [displayYear]);
+  const prevMonth = () => {
+    const nextM = displayMonth === 1 ? 12 : displayMonth - 1;
+    const nextY = displayMonth === 1 ? displayYear - 1 : displayYear;
+    const maxDay = getDaysInMonth(nextY, nextM);
+    setDisplayYear(nextY);
+    setDisplayMonth(nextM);
+    setSelectedDate((d) => Math.min(d, maxDay));
+  };
 
-  const selectFullDate = useCallback((year: number, month: number, day: number) => {
+  const nextMonth = () => {
+    const nextM = displayMonth === 12 ? 1 : displayMonth + 1;
+    const nextY = displayMonth === 12 ? displayYear + 1 : displayYear;
+    const maxDay = getDaysInMonth(nextY, nextM);
+    setDisplayYear(nextY);
+    setDisplayMonth(nextM);
+    setSelectedDate((d) => Math.min(d, maxDay));
+  };
+
+  const selectFullDate = (year: number, month: number, day: number) => {
     setDisplayYear(year);
     setDisplayMonth(month);
     setSelectedDate(day);
-  }, []);
+  };
 
-  const goToToday = useCallback(() => {
+  const goToToday = () => {
     const today = new Date();
     setDisplayYear(today.getFullYear());
     setDisplayMonth(today.getMonth() + 1);
     setSelectedDate(today.getDate());
-  }, []);
+  };
 
   const data = buildAgendaData(
     displayYear,
@@ -69,6 +134,7 @@ export function AgendaWidgets({
     setSelectedDate,
     selectFullDate,
     goToToday,
+    apiEventsByDate,
   );
 
   const isStacked = layout === 'stacked';

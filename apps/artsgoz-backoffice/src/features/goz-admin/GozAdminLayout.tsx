@@ -10,7 +10,6 @@ import {
   Menu,
   X,
   BookOpenText,
-  ClipboardList,
   Briefcase,
   Home,
   GraduationCap,
@@ -232,12 +231,6 @@ export function GozAdminLayout({
       icon: BookOpenText,
       label: 'บทความ อักษรสารา',
       path: '/aksornsara',
-    },
-    {
-      id: 'yellow-card',
-      icon: ClipboardList,
-      label: 'ใบเหลือง-ใบฟ้า',
-      path: '/yellow-card/backoffice',
     },
   ];
 

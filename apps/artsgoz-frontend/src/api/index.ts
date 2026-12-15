@@ -9,3 +9,10 @@ export * as academicApi from './academic.js';
 export * as internshipApi from './internship.js';
 export * as documentApi from './document.js';
 export * as clubApi from './club.js';
+export * as cmsApi from './cms.js';
+export type {
+  BannerApiItem,
+  CalendarEventApiItem,
+  AboutDownloadApiItem,
+  AboutConfigApiItem,
+} from './cms.js';

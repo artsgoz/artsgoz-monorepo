@@ -1,6 +1,5 @@
 import { createBrowserRouter, RouterProvider, Navigate } from 'react-router';
 import { PATHS } from './paths';
-import YellowCardBackofficePage from '../features/yellow-card/YellowCardBackofficePage';
 import AksornsaraPage from '../features/aksornsara/AksornsaraPage';
 import TrafficPage from '../features/aksornsara/TrafficPage';
 import CategoriesPage from '../features/aksornsara/CategoriesPage';
@@ -78,10 +77,6 @@ const router = createBrowserRouter([
   {
     path: PATHS.ADMIN.ABOUT_REPORTS,
     element: <AdminAboutReportsPage />,
-  },
-  {
-    path: PATHS.YELLOW_CARD_BACKOFFICE,
-    element: <YellowCardBackofficePage />,
   },
   {
     path: PATHS.AKSORNSARA,

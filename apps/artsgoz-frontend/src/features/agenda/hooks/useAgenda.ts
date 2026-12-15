@@ -70,6 +70,7 @@ export function buildAgendaData(
   setSelectedDate?: (d: number) => void,
   selectFullDate?: (y: number, m: number, d: number) => void,
   goToToday?: () => void,
+  customEventsByDateKey?: Record<string, CalendarEvent[]> | null,
 ): AgendaData {
   const now = new Date();
   const todayDate = now.getDate();
@@ -78,7 +79,10 @@ export function buildAgendaData(
   const todayDow = now.getDay();
 
   const calendarDays = buildCalendarDays(displayYear, displayMonth);
-  const eventsByDateKey = getMockEvents(now);
+  const eventsByDateKey =
+    customEventsByDateKey && Object.keys(customEventsByDateKey).length > 0
+      ? customEventsByDateKey
+      : getMockEvents(now);
 
   const getDateKey = (day: number) => {
     const m = String(displayMonth).padStart(2, '0');

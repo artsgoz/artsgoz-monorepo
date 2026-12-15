@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router';
 import {
   Plus,
+  Pencil,
   Trash2,
   Check,
   AlertCircle,
@@ -66,8 +67,9 @@ export function AdminAboutReportsPage() {
   const [replyDraft, setReplyDraft] = useState('');
   const [statusDraft, setStatusDraft] = useState('pending');
 
-  // FAQ create modal
+  // FAQ create/edit modal
   const [faqModalOpen, setFaqModalOpen] = useState(false);
+  const [editingFaqId, setEditingFaqId] = useState<string | null>(null);
   const [faqQuestion, setFaqQuestion] = useState('');
   const [faqAnswer, setFaqAnswer] = useState('');
   const [faqCategory, setFaqCategory] = useState('general');
@@ -192,7 +194,25 @@ export function AdminAboutReportsPage() {
     }
   };
 
-  const handleCreateFaq = async (e: React.FormEvent) => {
+  const openCreateFaqModal = () => {
+    setEditingFaqId(null);
+    setFaqQuestion('');
+    setFaqAnswer('');
+    setFaqCategory('general');
+    setFaqOrder(faqs.length + 1);
+    setFaqModalOpen(true);
+  };
+
+  const openEditFaqModal = (faq: AdminFaqItem) => {
+    setEditingFaqId(faq.id);
+    setFaqQuestion(faq.question);
+    setFaqAnswer(faq.answer);
+    setFaqCategory(faq.tags?.[0] || 'general');
+    setFaqOrder(faq.sortOrder ?? 1);
+    setFaqModalOpen(true);
+  };
+
+  const handleSaveFaq = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!faqQuestion.trim() || !faqAnswer.trim()) {
       showToast('กรุณากรอกคำถามและคำตอบ');
@@ -200,28 +220,58 @@ export function AdminAboutReportsPage() {
     }
     setSaving(true);
     try {
-      const res = await gozAdminApi.createFaq({
+      const payload = {
         question: faqQuestion.trim(),
         answer: faqAnswer.trim(),
         tags: [faqCategory],
         sortOrder: faqOrder,
-      });
-      const created: AdminFaqItem = {
-        id: res?.data?.id ?? `faq-${Date.now()}`,
-        question: faqQuestion.trim(),
-        answer: faqAnswer.trim(),
-        tags: [faqCategory],
-        sortOrder: faqOrder,
-        isActive: true,
       };
-      setFaqs((prev) => [...prev, created]);
+      if (editingFaqId) {
+        const res = await gozAdminApi.updateFaq(editingFaqId, payload);
+        const updated: AdminFaqItem = res?.data ?? {
+          id: editingFaqId,
+          ...payload,
+          isActive: true,
+        };
+        setFaqs((prev) =>
+          prev.map((f) => (f.id === editingFaqId ? updated : f)),
+        );
+        showToast('บันทึกการแก้ไข FAQ เรียบร้อย');
+      } else {
+        const res = await gozAdminApi.createFaq(payload);
+        const created: AdminFaqItem = {
+          id: res?.data?.id ?? `faq-${Date.now()}`,
+          ...payload,
+          isActive: true,
+        };
+        setFaqs((prev) => [...prev, created]);
+        showToast('เพิ่มคำถามที่พบบ่อย (FAQ) เรียบร้อย');
+      }
       setFaqModalOpen(false);
+      setEditingFaqId(null);
       setFaqQuestion('');
       setFaqAnswer('');
-      showToast('เพิ่มคำถามที่พบบ่อย (FAQ) เรียบร้อย');
     } catch (err) {
       setApiNotice(
-        err instanceof Error ? err.message : 'เพิ่ม FAQ ไม่สำเร็จ — ตรวจสอบ POST /faqs',
+        err instanceof Error
+          ? err.message
+          : 'บันทึก FAQ ไม่สำเร็จ — ตรวจสอบ /admin/faqs',
+      );
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleDeleteFaq = async (faq: AdminFaqItem) => {
+    if (!window.confirm(`ต้องการลบคำถาม "${faq.question}" ใช่หรือไม่?`)) return;
+    setSaving(true);
+    try {
+      await gozAdminApi.deleteFaq(faq.id);
+      setFaqs((prev) => prev.filter((f) => f.id !== faq.id));
+      showToast('ลบคำถามที่พบบ่อยเรียบร้อย');
+    } catch (err) {
+      setApiNotice(
+        err instanceof Error ? err.message : 'ลบ FAQ ไม่สำเร็จ',
       );
     } finally {
       setSaving(false);
@@ -262,7 +312,7 @@ export function AdminAboutReportsPage() {
               ) : (
                 <>
                   จัดการคำถามที่พบบ่อยบนหน้า <code className="font-mono text-[13px]">/help</code>{' '}
-                  (เชื่อม <code className="font-mono text-[13px]">GET/POST /faqs</code>)
+                  (เชื่อม <code className="font-mono text-[13px]">GET/POST/PUT/DELETE /admin/faqs</code>)
                 </>
               )}
             </p>
@@ -271,10 +321,7 @@ export function AdminAboutReportsPage() {
           {activeTab === 'faq' && (
             <button
               type="button"
-              onClick={() => {
-                setFaqOrder(faqs.length + 1);
-                setFaqModalOpen(true);
-              }}
+              onClick={openCreateFaqModal}
               className="flex items-center gap-2 px-5 py-2.5 rounded-full bg-[#E57DA5] hover:bg-[#DE5D8F] text-white font-bold text-[14px] border-none cursor-pointer shadow-xs"
             >
               <Plus size={17} strokeWidth={2.4} />
@@ -687,18 +734,39 @@ export function AdminAboutReportsPage() {
                     key={faq.id}
                     className="rounded-[14px] border border-[#EBEBED] bg-white p-5 shadow-[0_2px_10px_rgba(0,0,0,0.04)] flex flex-col gap-2"
                   >
-                    <div className="flex items-center gap-2 flex-wrap">
-                      <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-[#F5F5F6] text-[#404041]">
-                        #{faq.sortOrder ?? idx + 1}
-                      </span>
-                      {(faq.tags ?? ['general']).map((tag) => (
-                        <span
-                          key={tag}
-                          className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-[#FCEFF4] text-[#DE5D8F]"
-                        >
-                          {FAQ_TAG_LABELS[tag] ?? tag}
+                    <div className="flex items-center justify-between gap-2 flex-wrap">
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-[#F5F5F6] text-[#404041]">
+                          #{faq.sortOrder ?? idx + 1}
                         </span>
-                      ))}
+                        {(faq.tags ?? ['general']).map((tag) => (
+                          <span
+                            key={tag}
+                            className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-[#FCEFF4] text-[#DE5D8F]"
+                          >
+                            {FAQ_TAG_LABELS[tag] ?? tag}
+                          </span>
+                        ))}
+                      </div>
+                      <div className="flex items-center gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => openEditFaqModal(faq)}
+                          aria-label="แก้ไข FAQ"
+                          className="p-1.5 rounded-[8px] border border-[#E5E5E7] bg-white hover:bg-[#F5F5F6] text-[#404041] cursor-pointer"
+                        >
+                          <Pencil size={15} />
+                        </button>
+                        <button
+                          type="button"
+                          disabled={saving}
+                          onClick={() => void handleDeleteFaq(faq)}
+                          aria-label="ลบ FAQ"
+                          className="p-1.5 rounded-[8px] border border-[#FECACA] bg-white hover:bg-[#FEF2F2] text-[#DC2626] disabled:opacity-50 cursor-pointer"
+                        >
+                          <Trash2 size={15} />
+                        </button>
+                      </div>
                     </div>
                     <h3 className="text-[17px] font-bold text-[#1A1C1C] m-0">
                       {faq.question}
@@ -800,20 +868,22 @@ export function AdminAboutReportsPage() {
         </div>
       )}
 
-      {/* Create FAQ Modal */}
+      {/* Create / Edit FAQ Modal */}
       {faqModalOpen && (
         <div
           className="fixed inset-0 z-50 bg-black/40 flex items-center justify-center p-4"
           onClick={() => setFaqModalOpen(false)}
         >
           <form
-            onSubmit={handleCreateFaq}
+            onSubmit={handleSaveFaq}
             onClick={(e) => e.stopPropagation()}
             className="w-full max-w-[560px] bg-white rounded-[18px] shadow-2xl border border-[#EBEBED] overflow-hidden"
           >
             <div className="flex items-center justify-between px-6 py-4 border-b border-[#EFEFF1]">
               <h2 className="text-[19px] font-bold text-[#1A1C1C] m-0">
-                เพิ่มคำถามที่พบบ่อย (FAQ)
+                {editingFaqId
+                  ? 'แก้ไขคำถามที่พบบ่อย (FAQ)'
+                  : 'เพิ่มคำถามที่พบบ่อย (FAQ)'}
               </h2>
               <button
                 type="button"
@@ -889,7 +959,11 @@ export function AdminAboutReportsPage() {
                 disabled={saving}
                 className="px-6 py-2 rounded-full bg-[#E57DA5] hover:bg-[#DE5D8F] disabled:opacity-50 text-white font-bold text-[14px] border-none cursor-pointer"
               >
-                {saving ? 'กำลังบันทึก...' : 'เพิ่ม FAQ'}
+                {saving
+                  ? 'กำลังบันทึก...'
+                  : editingFaqId
+                    ? 'บันทึกการแก้ไข'
+                    : 'เพิ่ม FAQ'}
               </button>
             </div>
           </form>

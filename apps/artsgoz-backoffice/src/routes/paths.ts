@@ -17,7 +17,6 @@ export const PATHS = {
     CLUBS: '/admin/clubs',
     ABOUT_REPORTS: '/admin/about-reports',
   },
-  YELLOW_CARD_BACKOFFICE: '/yellow-card/backoffice',
   AKSORNSARA: '/aksornsara',
   AKSORNSARA_TRAFFIC: '/aksornsara/traffic',
   AKSORNSARA_CATEGORIES: '/aksornsara/categories',

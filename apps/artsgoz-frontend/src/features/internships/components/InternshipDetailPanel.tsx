@@ -11,6 +11,8 @@ import type { CompanyProfile, InternshipPosition } from '../types.js';
 interface InternshipDetailPanelProps {
   position: InternshipPosition;
   company?: CompanyProfile;
+  allPositions?: InternshipPosition[];
+  resolveCompany?: (companyId: string) => CompanyProfile | undefined;
   isEn: boolean;
   isBookmarked: boolean;
   isPositionBookmarked: (id: string) => boolean;
@@ -25,6 +27,8 @@ interface InternshipDetailPanelProps {
 export function InternshipDetailPanel({
   position,
   company,
+  allPositions,
+  resolveCompany = getCompanyById,
   isEn,
   isBookmarked,
   isPositionBookmarked,
@@ -84,7 +88,8 @@ export function InternshipDetailPanel({
   ];
 
   const recommendedPositions = useMemo(() => {
-    const others = INTERNSHIP_POSITIONS.filter((p) => p.id !== position.id);
+    const pool = allPositions && allPositions.length > 0 ? allPositions : INTERNSHIP_POSITIONS;
+    const others = pool.filter((p) => p.id !== position.id);
     const prioritized = others.filter(
       (p) => p.category === position.category || p.companyId === position.companyId,
     );
@@ -92,7 +97,7 @@ export function InternshipDetailPanel({
       (p) => p.category !== position.category && p.companyId !== position.companyId,
     );
     return [...prioritized, ...rest].slice(0, 4);
-  }, [position]);
+  }, [position, allPositions]);
 
   return (
     <div
@@ -306,7 +311,7 @@ export function InternshipDetailPanel({
 
             <div className="flex items-stretch gap-3.5 overflow-x-auto pb-2 pt-0.5 -mx-1 px-1">
               {recommendedPositions.map((rec) => {
-                const recCompany = getCompanyById(rec.companyId);
+                const recCompany = resolveCompany(rec.companyId);
                 const recTitle = isEn
                   ? rec.cardTitleEn || rec.titleEn
                   : rec.cardTitleTh || rec.titleTh;

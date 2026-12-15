@@ -194,7 +194,7 @@ export function ClubDetail({ clubId, clubs = MOCK_CLUBS }: ClubDetailProps) {
       {/* SECTION 2: Social Media & Contacts — clean icon + text with gray border */}
       <div className="flex flex-col gap-4 w-full">
         <h2 className="m-0 text-[22px] sm:text-[26px] font-bold text-[#2B2B2B] leading-[1.35]">
-          {t('detail.contact_us')}
+          {t('detail.contacts')}
         </h2>
 
         <div className="flex flex-wrap gap-3">
@@ -259,7 +259,10 @@ export function ClubDetail({ clubId, clubs = MOCK_CLUBS }: ClubDetailProps) {
                 className="text-[#404041] shrink-0"
                 aria-hidden="true"
               />
-              <span>@{safeName || 'artsgoz'}goz</span>
+              <span>
+                {tiktokUrl.match(/@[a-zA-Z0-9._-]+/)?.[0] ||
+                  `@${safeName || 'artsgoz'}`}
+              </span>
             </a>
           )}
 
