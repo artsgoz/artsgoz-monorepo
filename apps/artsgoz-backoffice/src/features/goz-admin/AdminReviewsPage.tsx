@@ -14,8 +14,8 @@ import { GozAdminLayout } from './GozAdminLayout';
 
 interface InternshipReview {
   id: string;
-  tag: 'รีวิว' | 'รอตรวจสอบ';
-  status: 'approved' | 'pending';
+  tag: 'รีวิว' | 'รอตรวจสอบ' | 'ปฏิเสธแล้ว';
+  status: 'approved' | 'pending' | 'rejected';
   company: string;
   role: string;
   rating?: number;
@@ -51,9 +51,13 @@ export function AdminReviewsPage({
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [searchTerm, setSearchTerm] = useState('');
   const [sortOrder, setSortOrder] = useState<'latest' | 'oldest'>('latest');
-  const [statusFilter, setStatusFilter] = useState<'all' | 'pending' | 'approved'>('all');
+  const [statusFilter, setStatusFilter] = useState<
+    'all' | 'pending' | 'approved' | 'rejected'
+  >('all');
   const [currentPage, setCurrentPage] = useState(1);
-  const [detailReview, setDetailReview] = useState<InternshipReview | null>(null);
+  const [detailReview, setDetailReview] = useState<InternshipReview | null>(
+    null,
+  );
   const [toastMessage, setToastMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
@@ -84,7 +88,18 @@ export function AdminReviewsPage({
         const list = Array.isArray(response?.data) ? response.data : [];
         setReviews(
           list.map((review) => {
-            const isApproved = review.status === 'approved';
+            const status: InternshipReview['status'] =
+              review.status === 'approved'
+                ? 'approved'
+                : review.status === 'rejected'
+                  ? 'rejected'
+                  : 'pending';
+            const tag: InternshipReview['tag'] =
+              status === 'approved'
+                ? 'รีวิว'
+                : status === 'rejected'
+                  ? 'ปฏิเสธแล้ว'
+                  : 'รอตรวจสอบ';
             const ts = new Date(review.created_at).getTime();
             return {
               id: review.id,
@@ -99,8 +114,8 @@ export function AdminReviewsPage({
               reviewerName: review.author,
               createdAtMs: Number.isNaN(ts) ? 0 : ts,
               timestamp: formatShortTimestamp(review.created_at),
-              status: isApproved ? 'approved' : 'pending',
-              tag: isApproved ? 'รีวิว' : 'รอตรวจสอบ',
+              status,
+              tag,
             };
           }),
         );
@@ -196,6 +211,46 @@ export function AdminReviewsPage({
     }
   };
 
+  const rejectIds = async (ids: string[]) => {
+    if (saving || ids.length === 0) return;
+    setSaving(true);
+    setError(null);
+    try {
+      await Promise.all(
+        ids.map((id) =>
+          backendRequest(
+            `/admin/reviews/${id}/reject`,
+            {
+              method: 'PUT',
+              body: JSON.stringify({ reason: 'ไม่ผ่านเกณฑ์การตรวจสอบ' }),
+            },
+            true,
+          ),
+        ),
+      );
+      setReviews((prev) =>
+        prev.map((r) =>
+          ids.includes(r.id)
+            ? { ...r, status: 'rejected', tag: 'ปฏิเสธแล้ว' }
+            : r,
+        ),
+      );
+      setSelectedIds((prev) => prev.filter((id) => !ids.includes(id)));
+      setDetailReview((prev) =>
+        prev && ids.includes(prev.id)
+          ? { ...prev, status: 'rejected', tag: 'ปฏิเสธแล้ว' }
+          : prev,
+      );
+      showToast(`ปฏิเสธรีวิวเรียบร้อยแล้ว (${ids.length} รายการ)`);
+    } catch (cause) {
+      setError(
+        cause instanceof Error ? cause.message : 'ไม่สามารถปฏิเสธรีวิวได้',
+      );
+    } finally {
+      setSaving(false);
+    }
+  };
+
   const deleteIds = async (ids: string[]) => {
     if (saving || ids.length === 0) return;
     setSaving(true);
@@ -211,28 +266,10 @@ export function AdminReviewsPage({
       setDetailReview((prev) => (prev && ids.includes(prev.id) ? null : prev));
       showToast(`ลบรายการเรียบร้อยแล้ว (${ids.length} รายการ)`);
     } catch (cause) {
-      setError(
-        cause instanceof Error ? cause.message : 'ไม่สามารถลบรีวิวได้',
-      );
+      setError(cause instanceof Error ? cause.message : 'ไม่สามารถลบรีวิวได้');
     } finally {
       setSaving(false);
     }
-  };
-
-  const handleBulkApprove = () => {
-    if (selectedIds.length === 0) {
-      showToast('กรุณาเลือกรายการที่ต้องการอนุมัติ');
-      return;
-    }
-    void approveIds(selectedIds);
-  };
-
-  const handleBulkDelete = () => {
-    if (selectedIds.length === 0) {
-      showToast('กรุณาเลือกรายการที่ต้องการลบ');
-      return;
-    }
-    void deleteIds(selectedIds);
   };
 
   const content = (
@@ -293,7 +330,11 @@ export function AdminReviewsPage({
                   value={statusFilter}
                   onChange={(e) => {
                     setStatusFilter(
-                      e.target.value as 'all' | 'pending' | 'approved',
+                      e.target.value as
+                        | 'all'
+                        | 'pending'
+                        | 'approved'
+                        | 'rejected',
                     );
                     setCurrentPage(1);
                   }}
@@ -303,6 +344,7 @@ export function AdminReviewsPage({
                   <option value="all">โดยทุกคน / ทั้งหมด</option>
                   <option value="pending">รอตรวจสอบ</option>
                   <option value="approved">อนุมัติแล้ว</option>
+                  <option value="rejected">ปฏิเสธแล้ว</option>
                 </select>
                 <ChevronDown
                   size={15}
@@ -311,22 +353,49 @@ export function AdminReviewsPage({
               </div>
             </div>
 
-            <div className="flex items-center gap-3">
+            <div className="flex items-center gap-2.5 flex-wrap">
               <button
                 type="button"
                 id="btn-delete-reviews"
                 disabled={saving}
-                onClick={handleBulkDelete}
-                className="min-w-[104px] px-6 py-2 rounded-full bg-[#F2C3D4] hover:bg-[#EBB0C6] disabled:opacity-50 text-white font-bold text-[14px] border-none cursor-pointer transition-colors"
+                onClick={() => {
+                  if (selectedIds.length === 0) {
+                    showToast('กรุณาเลือกรายการที่ต้องการลบ');
+                    return;
+                  }
+                  void deleteIds(selectedIds);
+                }}
+                className="min-w-[96px] px-5 py-2 rounded-full bg-[#F2C3D4] hover:bg-[#EBB0C6] disabled:opacity-50 text-white font-bold text-[14px] border-none cursor-pointer transition-colors"
               >
                 ลบ{selectedIds.length > 0 ? ` (${selectedIds.length})` : ''}
               </button>
               <button
                 type="button"
+                id="btn-reject-reviews"
+                disabled={saving}
+                onClick={() => {
+                  if (selectedIds.length === 0) {
+                    showToast('กรุณาเลือกรายการที่ต้องการปฏิเสธ');
+                    return;
+                  }
+                  void rejectIds(selectedIds);
+                }}
+                className="min-w-[96px] px-5 py-2 rounded-full border border-[#D4D4D8] bg-white hover:bg-[#F5F5F6] disabled:opacity-50 text-[#404041] font-bold text-[14px] cursor-pointer transition-colors"
+              >
+                ปฏิเสธ{selectedIds.length > 0 ? ` (${selectedIds.length})` : ''}
+              </button>
+              <button
+                type="button"
                 id="btn-approve-reviews"
                 disabled={saving}
-                onClick={handleBulkApprove}
-                className="min-w-[104px] px-6 py-2 rounded-full bg-[#E57DA5] hover:bg-[#DE5D8F] disabled:opacity-50 text-white font-bold text-[14px] border-none cursor-pointer transition-colors"
+                onClick={() => {
+                  if (selectedIds.length === 0) {
+                    showToast('กรุณาเลือกรายการที่ต้องการอนุมัติ');
+                    return;
+                  }
+                  void approveIds(selectedIds);
+                }}
+                className="min-w-[96px] px-5 py-2 rounded-full bg-[#E57DA5] hover:bg-[#DE5D8F] disabled:opacity-50 text-white font-bold text-[14px] border-none cursor-pointer transition-colors"
               >
                 อนุมัติ{selectedIds.length > 0 ? ` (${selectedIds.length})` : ''}
               </button>
@@ -382,6 +451,11 @@ export function AdminReviewsPage({
                           <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-[6px] text-[12px] font-bold text-[#2563EB] bg-[#EFF6FF] border border-[#93C5FD]">
                             <MessageSquareText size={13} />
                             รีวิว
+                          </span>
+                        ) : rev.status === 'rejected' ? (
+                          <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-[6px] text-[12px] font-bold text-[#C5221F] bg-[#FCE8E6]">
+                            <MessageSquareText size={13} />
+                            ปฏิเสธแล้ว
                           </span>
                         ) : (
                           <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-[6px] text-[12px] font-bold text-white bg-[#E57DA5]">
@@ -461,7 +535,6 @@ export function AdminReviewsPage({
         )}
       </div>
 
-      {/* Review Full Detail Modal (supports 5 structured sections + rating matching frontend) */}
       {detailReview && (
         <div
           className="fixed inset-0 z-50 bg-black/40 flex items-center justify-center p-4"
@@ -478,11 +551,13 @@ export function AdminReviewsPage({
                     className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-[6px] text-[12px] font-bold ${
                       detailReview.status === 'approved'
                         ? 'text-[#2563EB] bg-[#EFF6FF] border border-[#93C5FD]'
-                        : 'text-white bg-[#E57DA5]'
+                        : detailReview.status === 'rejected'
+                          ? 'text-[#C5221F] bg-[#FCE8E6]'
+                          : 'text-white bg-[#E57DA5]'
                     }`}
                   >
                     <MessageSquareText size={13} />
-                    {detailReview.status === 'approved' ? 'รีวิว' : 'รอตรวจสอบ'}
+                    {detailReview.tag}
                   </span>
 
                   {typeof detailReview.rating === 'number' &&
@@ -569,15 +644,25 @@ export function AdminReviewsPage({
               <span>{detailReview.timestamp}</span>
             </div>
 
-            <div className="flex items-center justify-end gap-3 pt-2 border-t border-[#EFEFF1]">
+            <div className="flex items-center justify-end gap-2.5 pt-2 border-t border-[#EFEFF1]">
               <button
                 type="button"
                 disabled={saving}
                 onClick={() => void deleteIds([detailReview.id])}
-                className="px-5 py-2 rounded-full bg-[#F2C3D4] hover:bg-[#EBB0C6] text-white font-bold text-[14px] border-none cursor-pointer transition-colors"
+                className="px-4 py-2 rounded-full bg-[#F2C3D4] hover:bg-[#EBB0C6] text-white font-bold text-[14px] border-none cursor-pointer transition-colors"
               >
-                ลบรีวิวนี้
+                ลบ
               </button>
+              {detailReview.status !== 'rejected' && (
+                <button
+                  type="button"
+                  disabled={saving}
+                  onClick={() => void rejectIds([detailReview.id])}
+                  className="px-4 py-2 rounded-full border border-[#D4D4D8] bg-white hover:bg-[#F5F5F6] text-[#404041] font-bold text-[14px] cursor-pointer transition-colors"
+                >
+                  ปฏิเสธ
+                </button>
+              )}
               {detailReview.status !== 'approved' && (
                 <button
                   type="button"

@@ -154,6 +154,14 @@
     "filter_label": "ตัวกรองสถานะ",
     "no_results_title": "ไม่พบเอกสาร",
     "no_results_desc": "ลองค้นหาด้วยชื่อเอกสารหรือคำค้นอื่น",
+    "categories": {
+      "saved": "บันทึกไว้",
+      "courses": "การเรียนและรายวิชา",
+      "scholarships": "ทุนการศึกษา",
+      "internships": "การฝึกงาน",
+      "kos": "กิจกรรม ก.อศ.",
+      "others": "อื่นๆ"
+    },
     "status": {
       "failed": "เร่งด่วน",
       "pending": "รอดำเนินการ",

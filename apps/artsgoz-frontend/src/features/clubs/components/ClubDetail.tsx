@@ -3,21 +3,24 @@ import { motion } from 'framer-motion';
 import { Mail, Globe, ChevronLeft, ChevronRight } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { MOCK_CLUBS } from '../constants.js';
+import type { Club } from '../types.js';
 
 interface ClubDetailProps {
   clubId: string;
+  clubs?: Club[];
 }
 
-export function ClubDetail({ clubId }: ClubDetailProps) {
+export function ClubDetail({ clubId, clubs = MOCK_CLUBS }: ClubDetailProps) {
   const { t, i18n } = useTranslation('clubs');
   const isEn = i18n.language?.startsWith('en');
 
   const selectedClub =
-    MOCK_CLUBS.find((c) => c.id === clubId) ||
-    MOCK_CLUBS.find((c) => c.id === 'club-04') ||
-    MOCK_CLUBS[0];
+    clubs.find((c) => c.id === clubId || c.slug === clubId) ||
+    clubs.find((c) => c.id === 'club-04') ||
+    clubs[0];
 
-  const clubName = t(selectedClub.nameKey);
+  const resolveText = (val: string) => (selectedClub.isRaw ? val : t(val));
+  const clubName = resolveText(selectedClub.nameKey);
   const displayClubTitle = isEn
     ? clubName
     : clubName.startsWith('ชมรม')
@@ -33,12 +36,12 @@ export function ClubDetail({ clubId }: ClubDetailProps) {
     : `${displayClubTitle} อักษรฯ`;
 
   const aboutText = selectedClub.aboutTextKey
-    ? t(selectedClub.aboutTextKey)
-    : t(selectedClub.descriptionKey);
+    ? resolveText(selectedClub.aboutTextKey)
+    : resolveText(selectedClub.descriptionKey);
   const activitiesText = selectedClub.activitiesTextKey
-    ? t(selectedClub.activitiesTextKey)
+    ? resolveText(selectedClub.activitiesTextKey)
     : t('detail.default_activities_desc', {
-        category: t(selectedClub.categoryKey),
+        category: resolveText(selectedClub.categoryKey),
       });
 
   const instagramUsername = selectedClub.instagram || 'arts_goz';
@@ -47,7 +50,9 @@ export function ClubDetail({ clubId }: ClubDetailProps) {
   const tiktokUrl = selectedClub.tiktok || 'https://www.tiktok.com/@artsgoz';
   const emailAddress = selectedClub.email || 'artsgoz@gmail.com';
 
-  const englishName = t(selectedClub.nameKey, { lng: 'en' });
+  const englishName = selectedClub.isRaw
+    ? selectedClub.nameKey
+    : t(selectedClub.nameKey, { lng: 'en' });
   const safeName = (englishName || selectedClub.id)
     .replace(/[^a-zA-Z0-9]/g, '')
     .toLowerCase();
@@ -55,18 +60,15 @@ export function ClubDetail({ clubId }: ClubDetailProps) {
   const galleryImages =
     selectedClub.galleryImages && selectedClub.galleryImages.length > 0
       ? selectedClub.galleryImages
-      : [
-          selectedClub.imageUrl,
-          'https://images.unsplash.com/photo-1517649763962-0c623066013b?q=80&w=800&fit=crop',
-          'https://images.unsplash.com/photo-1540575467063-178a50c2df87?q=80&w=800&fit=crop',
-          'https://images.unsplash.com/photo-1511512578047-dfb367046420?q=80&w=800&fit=crop',
-        ];
+      : selectedClub.imageUrl
+        ? [selectedClub.imageUrl]
+        : ['', '', '', ''];
 
   const activities =
     selectedClub.activities && selectedClub.activities.length > 0
       ? selectedClub.activities.map((act) => ({
-          title: t(act.titleKey),
-          description: t(act.descriptionKey),
+          title: resolveText(act.titleKey),
+          description: resolveText(act.descriptionKey),
           imageUrl: act.imageUrl,
         }))
       : [
@@ -75,18 +77,15 @@ export function ClubDetail({ clubId }: ClubDetailProps) {
               ? `Weekly Practice — ${clubName}`
               : `กิจกรรมซ้อมประจำสัปดาห์ของ${displayClubTitle}`,
             description: t('detail.default_act01_desc'),
-            imageUrl:
-              'https://images.unsplash.com/photo-1511671782779-c97d3d27a1d4?q=80&w=600&fit=crop',
+            imageUrl: '',
           },
           {
             title: t('detail.default_act02_title'),
             description: t('detail.default_act02_desc'),
-            imageUrl:
-              'https://images.unsplash.com/photo-1524178232363-1fb2b075b655?q=80&w=600&fit=crop',
+            imageUrl: '',
           },
         ];
 
-  // Gallery slider state
   const [activeImgIndex, setActiveImgIndex] = useState(0);
   const [prevClubId, setPrevClubId] = useState(clubId);
 
@@ -116,56 +115,60 @@ export function ClubDetail({ clubId }: ClubDetailProps) {
     <div className="w-full flex flex-col gap-12 font-serif text-black">
       {/* SECTION 1: Club Title & Hero (Gallery + About Panels) */}
       <div className="flex flex-col gap-6 w-full">
-        {/* Club Title — matches AksornSara article h1 (26px / 32px / 38px) */}
         <h1 className="m-0 text-[26px] sm:text-[32px] md:text-[38px] font-bold leading-tight py-0.5 text-[#2B2B2B]">
           {displayClubTitle}
         </h1>
 
-        {/* Gallery Carousel & Info Boxes Row */}
         <div className="flex flex-col lg:flex-row gap-8 items-stretch w-full">
-          {/* Gallery Carousel */}
           <div className="w-full lg:w-[60%] flex flex-col gap-3 min-h-[280px]">
-            <div className="relative overflow-hidden w-full aspect-[2.1/1] rounded-[12px] bg-gray-100 shadow-xs group">
-              <div className="absolute inset-0 w-full h-full bg-[#D9D9D9]" />
+            <div className="relative overflow-hidden w-full aspect-[2.1/1] rounded-[12px] bg-[#D9D9D9] shadow-xs group">
+              {galleryImages[activeImgIndex] && (
+                <img
+                  src={galleryImages[activeImgIndex]}
+                  alt={displayClubTitle}
+                  className="absolute inset-0 w-full h-full object-cover"
+                />
+              )}
 
-              {/* Slider Arrows */}
-              <button
-                type="button"
-                onClick={handlePrevImg}
-                className="absolute left-3 top-1/2 -translate-y-1/2 z-10 flex items-center justify-center w-8 h-8 rounded-full bg-white/80 hover:bg-white text-black hover:scale-105 active:scale-95 transition-all shadow-xs cursor-pointer opacity-0 group-hover:opacity-100 border-none"
-                aria-label="Previous image"
-              >
-                <ChevronLeft size={16} strokeWidth={2.5} />
-              </button>
-              <button
-                type="button"
-                onClick={handleNextImg}
-                className="absolute right-3 top-1/2 -translate-y-1/2 z-10 flex items-center justify-center w-8 h-8 rounded-full bg-white/80 hover:bg-white text-black hover:scale-105 active:scale-95 transition-all shadow-xs cursor-pointer opacity-0 group-hover:opacity-100 border-none"
-                aria-label="Next image"
-              >
-                <ChevronRight size={16} strokeWidth={2.5} />
-              </button>
-
-              {/* Indicator dots */}
-              <div className="absolute bottom-4 left-0 right-0 flex justify-center gap-2 z-10">
-                {galleryImages.map((_, idx) => (
+              {galleryImages.length > 1 && (
+                <>
                   <button
-                    key={idx}
                     type="button"
-                    onClick={() => setActiveImgIndex(idx)}
-                    className={`h-2 rounded-full transition-all duration-300 cursor-pointer border-none ${
-                      idx === activeImgIndex
-                        ? 'w-6 bg-white'
-                        : 'w-2 bg-white/50 hover:bg-white/80'
-                    }`}
-                    aria-label={`Go to slide ${idx + 1}`}
-                  />
-                ))}
-              </div>
+                    onClick={handlePrevImg}
+                    className="absolute left-3 top-1/2 -translate-y-1/2 z-10 flex items-center justify-center w-8 h-8 rounded-full bg-white/80 hover:bg-white text-black hover:scale-105 active:scale-95 transition-all shadow-xs cursor-pointer opacity-0 group-hover:opacity-100 border-none"
+                    aria-label="Previous image"
+                  >
+                    <ChevronLeft size={16} strokeWidth={2.5} />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleNextImg}
+                    className="absolute right-3 top-1/2 -translate-y-1/2 z-10 flex items-center justify-center w-8 h-8 rounded-full bg-white/80 hover:bg-white text-black hover:scale-105 active:scale-95 transition-all shadow-xs cursor-pointer opacity-0 group-hover:opacity-100 border-none"
+                    aria-label="Next image"
+                  >
+                    <ChevronRight size={16} strokeWidth={2.5} />
+                  </button>
+
+                  <div className="absolute bottom-4 left-0 right-0 flex justify-center gap-2 z-10">
+                    {galleryImages.map((_, idx) => (
+                      <button
+                        key={idx}
+                        type="button"
+                        onClick={() => setActiveImgIndex(idx)}
+                        className={`h-2 rounded-full transition-all duration-300 cursor-pointer border-none ${
+                          idx === activeImgIndex
+                            ? 'w-6 bg-white'
+                            : 'w-2 bg-white/50 hover:bg-white/80'
+                        }`}
+                        aria-label={`Go to slide ${idx + 1}`}
+                      />
+                    ))}
+                  </div>
+                </>
+              )}
             </div>
           </div>
 
-          {/* About & Info Panel — AksornSara article reading typography */}
           <div className="w-full lg:w-[40%] flex flex-col gap-6 justify-between">
             <div className="flex flex-col gap-2 bg-white py-1">
               <h2 className="m-0 text-[20px] sm:text-[22px] font-bold text-[#2B2B2B] leading-[1.4]">
@@ -191,13 +194,13 @@ export function ClubDetail({ clubId }: ClubDetailProps) {
       {/* SECTION 2: Social Media & Contacts — clean icon + text with gray border */}
       <div className="flex flex-col gap-4 w-full">
         <h2 className="m-0 text-[22px] sm:text-[26px] font-bold text-[#2B2B2B] leading-[1.35]">
-          {t('detail.contacts')}
+          {t('detail.contact_us')}
         </h2>
 
-        <div className="flex flex-wrap gap-3 items-center w-full">
+        <div className="flex flex-wrap gap-3">
           {instagramUsername && (
             <a
-              href={`https://www.instagram.com/${instagramUsername}`}
+              href={`https://instagram.com/${instagramUsername.replace(/^@/, '')}`}
               target="_blank"
               rel="noopener noreferrer"
               className="inline-flex items-center gap-2.5 px-4 py-2.5 rounded-[10px] border border-[#DFDFE0] bg-white hover:bg-[#F5F5F6] text-[#2B2B2B] font-serif text-[16px] font-medium no-underline transition-colors cursor-pointer"
@@ -216,7 +219,7 @@ export function ClubDetail({ clubId }: ClubDetailProps) {
                 <path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z" />
                 <line x1="17.5" y1="6.5" x2="17.51" y2="6.5" />
               </svg>
-              <span>@{instagramUsername}</span>
+              <span>@{instagramUsername.replace(/^@/, '')}</span>
             </a>
           )}
 
@@ -306,7 +309,15 @@ export function ClubDetail({ clubId }: ClubDetailProps) {
                 </div>
 
                 <div className="w-full lg:w-[52%]">
-                  <div className="w-full aspect-[16/10] rounded-[12px] bg-[#D9D9D9]" />
+                  <div className="w-full aspect-[16/10] rounded-[12px] bg-[#D9D9D9] overflow-hidden">
+                    {activity.imageUrl && (
+                      <img
+                        src={activity.imageUrl}
+                        alt={activity.title}
+                        className="w-full h-full object-cover"
+                      />
+                    )}
+                  </div>
                 </div>
               </motion.div>
             );

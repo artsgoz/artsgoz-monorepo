@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router';
-import { backendRequest } from '@base-components';
+import { API_BASE_URL, auth, backendRequest } from '@base-components';
 import {
   Download,
   TrendingUp,
@@ -20,6 +20,39 @@ import {
   type TopArticleDto,
 } from '../aksornsara/services/apiClient';
 import articleThumb from '../../assets/article_thumb.png';
+
+interface GozOverviewResponse {
+  total_users: number;
+  total_professors: number;
+  total_documents: number;
+  total_clubs: number;
+  total_faqs: number;
+  total_internships: number;
+  pending_reviews: number;
+  approved_reviews: number;
+  pending_contacts: number;
+  published_articles: number;
+  total_article_views: number;
+  recent_audit_logs?: {
+    id: string;
+    actor_name: string;
+    action: string;
+    detail: string;
+    entity_type: string;
+    created_at: string;
+  }[];
+  top_articles?: {
+    id: string;
+    title: string;
+    status: string;
+    views: number;
+    created_at: string;
+  }[];
+  monthly_activity?: {
+    month: string;
+    count: number;
+  }[];
+}
 
 interface RecentActivityItem {
   id: string;
@@ -63,11 +96,13 @@ export function AdminDashboardPage() {
   const navigate = useNavigate();
   const [search, setSearch] = useState('');
   const [hoveredIndex, setHoveredIndex] = useState<number | null>(null);
+  const [exporting, setExporting] = useState(false);
 
   const [loading, setLoading] = useState(true);
   const [apiConnected, setApiConnected] = useState<boolean | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
+  const [overview, setOverview] = useState<GozOverviewResponse | null>(null);
   const [stats, setStats] = useState<DashboardStatsDto | null>(null);
   const [trends, setTrends] = useState<MonthlyTrendDto[]>([]);
   const [topArticles, setTopArticles] = useState<TopArticleDto[]>([]);
@@ -80,111 +115,104 @@ export function AdminDashboardPage() {
     setErrorMessage(null);
 
     Promise.allSettled([
+      backendRequest<{ success: boolean; data: GozOverviewResponse }>(
+        '/admin/goz-overview',
+        {},
+        true,
+      ),
       aksornsaraApi.getDashboardStats(),
       aksornsaraApi.getMonthlyTrends(),
       aksornsaraApi.getTopArticles(5),
       aksornsaraApi.getCategories(),
-      backendRequest<{
-        data: Array<{
-          id: string;
-          author_name?: string;
-          content?: string;
-          article_title?: string;
-          created_at?: string;
-        }>;
-      }>('/admin/comments?limit=5', {}, true),
     ])
-      .then(
-        ([
-          statsRes,
-          trendsRes,
-          topArticlesRes,
-          categoriesRes,
-          commentsRes,
-        ]) => {
-          if (!active) return;
+      .then(([gozRes, statsRes, trendsRes, topArticlesRes, categoriesRes]) => {
+        if (!active) return;
 
-          let anySucceeded = false;
-          const errors: string[] = [];
+        let anySucceeded = false;
+        const errors: string[] = [];
 
-          if (statsRes.status === 'fulfilled' && statsRes.value?.data) {
-            setStats(statsRes.value.data);
-            anySucceeded = true;
-          } else if (statsRes.status === 'rejected') {
-            errors.push(
-              statsRes.reason instanceof Error
-                ? statsRes.reason.message
-                : 'โหลดสถิติภาพรวมไม่สำเร็จ',
-            );
-          }
+        let loadedOverview: GozOverviewResponse | null = null;
+        if (gozRes.status === 'fulfilled' && gozRes.value?.data) {
+          loadedOverview = gozRes.value.data;
+          setOverview(loadedOverview);
+          anySucceeded = true;
+        } else if (gozRes.status === 'rejected') {
+          errors.push(
+            gozRes.reason instanceof Error
+              ? gozRes.reason.message
+              : 'โหลดภาพรวมระบบ ก.อศ. ไม่สำเร็จ',
+          );
+        }
 
-          if (
-            trendsRes.status === 'fulfilled' &&
-            Array.isArray(trendsRes.value?.data)
-          ) {
-            setTrends(trendsRes.value.data);
-            anySucceeded = true;
-          }
+        if (statsRes.status === 'fulfilled' && statsRes.value?.data) {
+          setStats(statsRes.value.data);
+          anySucceeded = true;
+        }
 
-          const loadedTopArticles: TopArticleDto[] =
-            topArticlesRes.status === 'fulfilled' &&
-            Array.isArray(topArticlesRes.value?.data)
-              ? topArticlesRes.value.data
-              : [];
-          if (topArticlesRes.status === 'fulfilled') {
-            setTopArticles(loadedTopArticles);
-            anySucceeded = true;
-          }
+        if (
+          trendsRes.status === 'fulfilled' &&
+          Array.isArray(trendsRes.value?.data) &&
+          trendsRes.value.data.length > 0
+        ) {
+          setTrends(trendsRes.value.data);
+          anySucceeded = true;
+        } else if (loadedOverview?.monthly_activity?.length) {
+          setTrends(
+            loadedOverview.monthly_activity.map((m) => ({
+              month: m.month,
+              label: m.month,
+              views: m.count,
+            })),
+          );
+        }
 
-          if (
-            categoriesRes.status === 'fulfilled' &&
-            Array.isArray(categoriesRes.value?.data)
-          ) {
-            const sortedCats = [...categoriesRes.value.data].sort(
-              (a, b) => (b.article_count ?? 0) - (a.article_count ?? 0),
-            );
-            setCategories(sortedCats);
-            anySucceeded = true;
-          }
+        if (
+          topArticlesRes.status === 'fulfilled' &&
+          Array.isArray(topArticlesRes.value?.data) &&
+          topArticlesRes.value.data.length > 0
+        ) {
+          setTopArticles(topArticlesRes.value.data);
+          anySucceeded = true;
+        } else if (loadedOverview?.top_articles?.length) {
+          setTopArticles(
+            loadedOverview.top_articles.map((a, idx) => ({
+              id: Number(a.id) || idx + 1,
+              title: a.title,
+              slug: a.id,
+              view_count: a.views,
+              published_at: a.created_at,
+            })),
+          );
+        }
 
-          const recentItems: RecentActivityItem[] = [];
-          loadedTopArticles.slice(0, 2).forEach((art) => {
-            recentItems.push({
-              id: `art-${art.id}`,
-              type: 'publish',
-              title: `เผยแพร่บทความ: ${art.title}`,
-              subtitle: `ยอดเข้าชม ${art.view_count.toLocaleString('th-TH')} ครั้ง`,
-              timestamp: formatRelativeThaiDate(art.published_at),
-            });
-          });
+        if (
+          categoriesRes.status === 'fulfilled' &&
+          Array.isArray(categoriesRes.value?.data)
+        ) {
+          const sortedCats = [...categoriesRes.value.data].sort(
+            (a, b) => (b.article_count ?? 0) - (a.article_count ?? 0),
+          );
+          setCategories(sortedCats);
+          anySucceeded = true;
+        }
 
-          if (
-            commentsRes.status === 'fulfilled' &&
-            Array.isArray(commentsRes.value?.data)
-          ) {
-            anySucceeded = true;
-            commentsRes.value.data.slice(0, 3).forEach((c) => {
-              recentItems.push({
-                id: `cmt-${c.id}`,
-                type: 'comment',
-                title: c.article_title
-                  ? `ความคิดเห็นใหม่ใน "${c.article_title}"`
-                  : 'ความคิดเห็นใหม่ในบทความ',
-                subtitle: c.author_name
-                  ? `โดย ${c.author_name}${c.content ? ` — ${c.content}` : ''}`
-                  : (c.content ?? ''),
-                timestamp: formatRelativeThaiDate(c.created_at),
-              });
-            });
-          }
+        if (loadedOverview?.recent_audit_logs?.length) {
+          setActivities(
+            loadedOverview.recent_audit_logs.slice(0, 5).map((log) => ({
+              id: log.id,
+              type: log.entity_type === 'article' ? 'publish' : 'comment',
+              title: log.detail ? `${log.action}: ${log.detail}` : log.action,
+              subtitle: `โดย ${log.actor_name}`,
+              timestamp: formatRelativeThaiDate(log.created_at),
+            })),
+          );
+        }
 
-          setActivities(recentItems.slice(0, 5));
-          setApiConnected(anySucceeded);
-          if (!anySucceeded && errors.length > 0) {
-            setErrorMessage(errors[0]);
-          }
-        },
-      )
+        setApiConnected(anySucceeded);
+        if (!anySucceeded && errors.length > 0) {
+          setErrorMessage(errors[0]);
+        }
+      })
       .finally(() => {
         if (active) setLoading(false);
       });
@@ -210,7 +238,6 @@ export function AdminDashboardPage() {
     );
   }, [activities, search]);
 
-  // Compute SVG points dynamically from real monthly trends
   const chartPoints = useMemo(() => {
     const displayMonths =
       trends.length > 0
@@ -244,21 +271,48 @@ export function AdminDashboardPage() {
       ? `${polylineStr} ${chartPoints[chartPoints.length - 1].x},165 ${chartPoints[0].x},165`
       : '';
 
-  const handleExportCsv = () => {
+  const totalViews =
+    overview?.total_article_views ?? stats?.total_views ?? null;
+  const publishedArticles =
+    overview?.published_articles ?? stats?.published_articles ?? null;
+  const pendingCount =
+    overview != null
+      ? overview.pending_reviews + overview.pending_contacts
+      : stats?.pending_comments ?? null;
+
+  const handleExportCsv = async () => {
+    setExporting(true);
+    try {
+      if (API_BASE_URL && auth.currentUser) {
+        const token = await auth.currentUser.getIdToken();
+        const res = await fetch(`${API_BASE_URL}/admin/goz-overview/export`, {
+          headers: { Authorization: `Bearer ${token}` },
+        });
+        if (res.ok) {
+          const blob = await res.blob();
+          const url = URL.createObjectURL(blob);
+          const link = document.createElement('a');
+          link.href = url;
+          link.download = `goz-dashboard-${new Date().toISOString().slice(0, 10)}.csv`;
+          link.click();
+          URL.revokeObjectURL(url);
+          return;
+        }
+      }
+    } catch {
+      // Fallback to client CSV below
+    } finally {
+      setExporting(false);
+    }
+
     const rows = [
       ['Metric', 'Value'],
-      ['Total Views', String(stats?.total_views ?? 0)],
-      ['Published Articles', String(stats?.published_articles ?? 0)],
-      ['Draft Articles', String(stats?.draft_articles ?? 0)],
-      ['Pending Comments', String(stats?.pending_comments ?? 0)],
-      ['Total Categories', String(stats?.total_categories ?? 0)],
-      [],
-      ['Top Articles', 'Views', 'Published At'],
-      ...topArticles.map((a) => [
-        `"${a.title.replace(/"/g, '""')}"`,
-        String(a.view_count),
-        a.published_at ?? '',
-      ]),
+      ['Total Views', String(totalViews ?? 0)],
+      ['Published Articles', String(publishedArticles ?? 0)],
+      ['Pending Reviews', String(overview?.pending_reviews ?? 0)],
+      ['Pending Contacts', String(overview?.pending_contacts ?? 0)],
+      ['Total Users', String(overview?.total_users ?? 0)],
+      ['Total Professors', String(overview?.total_professors ?? 0)],
     ];
     const csv = '\uFEFF' + rows.map((r) => r.join(',')).join('\n');
     const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
@@ -283,7 +337,6 @@ export function AdminDashboardPage() {
       searchPlaceholder="ค้นหา..."
     >
       <div className="w-full max-w-[1120px] mx-auto flex flex-col gap-6 pb-8">
-        {/* ── Page Header (Figma 7309:24614) ── */}
         <div className="flex flex-wrap items-center justify-between gap-4">
           <h1 className="text-[#1A1C1C] font-bold text-[30px] sm:text-[34px] leading-tight m-0">
             Dashboard Overview
@@ -292,15 +345,15 @@ export function AdminDashboardPage() {
           <button
             type="button"
             id="btn-export-dashboard"
-            onClick={handleExportCsv}
-            className="flex items-center gap-2 px-5 py-2.5 rounded-full bg-[#E57DA5] hover:bg-[#DE5D8F] text-white font-bold text-[14px] border-none cursor-pointer transition-colors shadow-xs"
+            disabled={exporting}
+            onClick={() => void handleExportCsv()}
+            className="flex items-center gap-2 px-5 py-2.5 rounded-full bg-[#E57DA5] hover:bg-[#DE5D8F] disabled:opacity-50 text-white font-bold text-[14px] border-none cursor-pointer transition-colors shadow-xs"
           >
             <Download size={16} strokeWidth={2.2} />
-            <span>ส่งออกข้อมูล</span>
+            <span>{exporting ? 'กำลังส่งออก...' : 'ส่งออกข้อมูล'}</span>
           </button>
         </div>
 
-        {/* ── API Status Notice (when unauthenticated or API unreachable) ── */}
         {!loading && errorMessage && (
           <div
             role="status"
@@ -314,15 +367,14 @@ export function AdminDashboardPage() {
           </div>
         )}
 
-        {/* ── 4 Stat Metric Cards (Figma 7309:24614) ── */}
+        {/* 4 Stat Metric Cards (Figma 7309:24614) */}
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
-          {/* Card 1: ยอดเข้าชมทั้งหมด */}
           <div className="bg-white rounded-[16px] p-5 border border-[#EFEFF1] shadow-[0_4px_16px_rgba(0,0,0,0.06)] flex flex-col justify-between min-h-[126px]">
             <div className="flex items-center justify-between">
               <div className="w-9 h-9 rounded-[10px] bg-[#FCEFF4] flex items-center justify-center">
                 <Eye size={18} color="#DE5D8F" />
               </div>
-              {stats && stats.total_views > 0 && (
+              {totalViews !== null && totalViews > 0 && (
                 <span className="flex items-center gap-1 text-[#137333] bg-[#E6F4EA] px-2.5 py-0.5 rounded-full text-[12px] font-bold">
                   <TrendingUp size={12} />
                   LIVE
@@ -336,14 +388,13 @@ export function AdminDashboardPage() {
               <p className="text-[#1A1C1C] font-bold text-[28px] leading-tight m-0 mt-1">
                 {loading
                   ? '…'
-                  : stats
-                    ? formatCompactCount(stats.total_views)
+                  : totalViews !== null
+                    ? formatCompactCount(totalViews)
                     : '—'}
               </p>
             </div>
           </div>
 
-          {/* Card 2: หมวดหมู่ยอดนิยม */}
           <div className="bg-white rounded-[16px] p-5 border border-[#EFEFF1] shadow-[0_4px_16px_rgba(0,0,0,0.06)] flex flex-col justify-between min-h-[126px]">
             <div className="flex items-center justify-between">
               <div className="w-9 h-9 rounded-[10px] bg-[#F5F5F6] flex items-center justify-center">
@@ -367,7 +418,6 @@ export function AdminDashboardPage() {
             </div>
           </div>
 
-          {/* Card 3: บทความที่เผยแพร่แล้ว */}
           <div className="bg-white rounded-[16px] p-5 border border-[#EFEFF1] shadow-[0_4px_16px_rgba(0,0,0,0.06)] flex flex-col justify-between min-h-[126px]">
             <div className="flex items-center justify-between">
               <div className="w-9 h-9 rounded-[10px] bg-[#FCEFF4] flex items-center justify-center">
@@ -381,20 +431,19 @@ export function AdminDashboardPage() {
               <p className="text-[#1A1C1C] font-bold text-[28px] leading-tight m-0 mt-1">
                 {loading
                   ? '…'
-                  : stats
-                    ? stats.published_articles.toLocaleString('th-TH')
+                  : publishedArticles !== null
+                    ? publishedArticles.toLocaleString('th-TH')
                     : '—'}
               </p>
             </div>
           </div>
 
-          {/* Card 4: คอมเมนต์ใหม่ */}
           <div className="bg-white rounded-[16px] p-5 border border-[#EFEFF1] shadow-[0_4px_16px_rgba(0,0,0,0.06)] flex flex-col justify-between min-h-[126px]">
             <div className="flex items-center justify-between">
               <div className="w-9 h-9 rounded-[10px] bg-[#F5F5F6] flex items-center justify-center">
                 <MessageSquare size={18} color="#6D6D6D" />
               </div>
-              {stats && stats.pending_comments > 0 && (
+              {pendingCount !== null && pendingCount > 0 && (
                 <span className="text-[#137333] bg-[#E6F4EA] px-2.5 py-0.5 rounded-full text-[12px] font-bold">
                   รอตรวจ
                 </span>
@@ -402,29 +451,28 @@ export function AdminDashboardPage() {
             </div>
             <div className="mt-4">
               <p className="text-[#6D6D6D] text-[13px] font-medium m-0">
-                คอมเมนต์ใหม่
+                {overview ? 'รีวิว & คำร้องรอตรวจ' : 'คอมเมนต์ใหม่'}
               </p>
               <p className="text-[#1A1C1C] font-bold text-[28px] leading-tight m-0 mt-1">
                 {loading
                   ? '…'
-                  : stats
-                    ? stats.pending_comments.toLocaleString('th-TH')
+                  : pendingCount !== null
+                    ? pendingCount.toLocaleString('th-TH')
                     : '—'}
               </p>
             </div>
           </div>
         </div>
 
-        {/* ── Middle Row: ภาพรวมการเข้าชม (8 cols) + กิจกรรมล่าสุด (4 cols) ── */}
+        {/* Middle Row */}
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-          {/* Monthly Traffic Trend Chart */}
           <div className="lg:col-span-8 bg-white rounded-[16px] p-6 border border-[#EFEFF1] shadow-[0_4px_16px_rgba(0,0,0,0.05)] flex flex-col">
             <div className="mb-4">
               <h2 className="text-[#1A1C1C] font-bold text-[20px] m-0">
                 ภาพรวมการเข้าชม
               </h2>
               <p className="text-[#DE5D8F] text-[14px] m-0 mt-0.5">
-                แนวโน้มจำนวนผู้เข้าชมรายเดือน
+                แนวโน้มจำนวนผู้เข้าชมและกิจกรรมรายเดือน
               </p>
             </div>
 
@@ -447,7 +495,6 @@ export function AdminDashboardPage() {
                   </linearGradient>
                 </defs>
 
-                {/* Horizontal Grid Lines matching Figma */}
                 <line x1="20" y1="30" x2="480" y2="30" stroke="#EFEFF1" />
                 <line x1="20" y1="75" x2="480" y2="75" stroke="#EFEFF1" />
                 <line x1="20" y1="120" x2="480" y2="120" stroke="#EFEFF1" />
@@ -510,7 +557,6 @@ export function AdminDashboardPage() {
                 )}
               </svg>
 
-              {/* Month Labels */}
               <div className="flex justify-between px-4 sm:px-8 pt-2 text-[#9E4266] text-[12px] font-bold tracking-wide">
                 {chartPoints.map((pt) => (
                   <span key={pt.label}>{pt.label}</span>
@@ -519,7 +565,6 @@ export function AdminDashboardPage() {
             </div>
           </div>
 
-          {/* Recent Activity Feed */}
           <div className="lg:col-span-4 bg-white rounded-[16px] p-6 border border-[#EFEFF1] shadow-[0_4px_16px_rgba(0,0,0,0.05)] flex flex-col">
             <div className="flex items-center justify-between pb-3 mb-2 border-b border-[#F2F2F4]">
               <h2 className="text-[#1A1C1C] font-bold text-[18px] m-0">
@@ -569,9 +614,8 @@ export function AdminDashboardPage() {
           </div>
         </div>
 
-        {/* ── Bottom Row: บทความยอดนิยม (8 cols) + สุขภาพของระบบ (4 cols) ── */}
+        {/* Bottom Row */}
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-          {/* Popular Articles Table */}
           <div className="lg:col-span-8 bg-white rounded-[16px] p-6 border border-[#EFEFF1] shadow-[0_4px_16px_rgba(0,0,0,0.05)] flex flex-col">
             <div className="flex items-center justify-between pb-3 mb-2">
               <h2 className="text-[#1A1C1C] font-bold text-[18px] m-0">
@@ -659,47 +703,29 @@ export function AdminDashboardPage() {
             </div>
           </div>
 
-          {/* System Health Card (Figma 7309:24614) */}
           <div className="lg:col-span-4 rounded-[16px] p-6 bg-[#E57DA5] shadow-[0_6px_20px_rgba(229,125,165,0.3)] flex flex-col justify-between text-white min-h-[260px]">
             <div>
               <h2 className="font-bold text-[20px] m-0 text-white">
                 สุขภาพของระบบ
               </h2>
 
-              {/* Published Ratio / Content Utilization */}
               <div className="mt-6 flex flex-col gap-2">
                 <div className="flex justify-between text-[13px] font-bold">
-                  <span>บทความที่เผยแพร่</span>
+                  <span>ผู้ใช้ / อาจารย์ / ชมรม</span>
                   <span>
-                    {stats
-                      ? `${stats.published_articles}/${stats.published_articles + stats.draft_articles}`
+                    {overview
+                      ? `${overview.total_users} / ${overview.total_professors} / ${overview.total_clubs}`
                       : '—'}
                   </span>
                 </div>
                 <div className="w-full h-2 rounded-full bg-white/30 overflow-hidden">
                   <div
                     className="h-full rounded-full bg-white transition-all"
-                    style={{
-                      width: stats
-                        ? `${Math.min(
-                            100,
-                            Math.round(
-                              (stats.published_articles /
-                                Math.max(
-                                  1,
-                                  stats.published_articles +
-                                    stats.draft_articles,
-                                )) *
-                                100,
-                            ),
-                          )}%`
-                        : '0%',
-                    }}
+                    style={{ width: overview ? '100%' : '0%' }}
                   />
                 </div>
               </div>
 
-              {/* API Connectivity Status */}
               <div className="mt-5 flex flex-col gap-2">
                 <div className="flex justify-between text-[13px] font-bold">
                   <span>คำขอ API</span>

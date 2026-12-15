@@ -3,11 +3,16 @@ import { useTranslation } from 'react-i18next';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { useDragToScroll } from '../../../hooks/useDragToScroll.js';
 import { MOCK_CLUBS } from '../constants.js';
+import type { Club } from '../types.js';
 
-export function ClubSelector() {
+interface ClubSelectorProps {
+  clubs?: Club[];
+}
+
+export function ClubSelector({ clubs = MOCK_CLUBS }: ClubSelectorProps) {
   const { t } = useTranslation('clubs');
   const [searchParams, setSearchParams] = useSearchParams();
-  const activeId = searchParams.get('id') || 'club-04';
+  const activeId = searchParams.get('id') || clubs[0]?.id || 'club-04';
   const {
     ref: scrollContainerRef,
     isDragging,
@@ -56,7 +61,7 @@ export function ClubSelector() {
       <div className="absolute left-0 top-0 bottom-0 w-16 bg-gradient-to-r from-white to-transparent pointer-events-none z-10 hidden md:block" />
       <div className="absolute right-0 top-0 bottom-0 w-16 bg-gradient-to-l from-white to-transparent pointer-events-none z-10 hidden md:block" />
 
-      {/* Horizontal Club Strip — enlarged circles ready for club logos/photos */}
+      {/* Horizontal Club Strip — enlarged circles with grab-and-drag scrolling */}
       <div
         ref={scrollContainerRef}
         {...dragHandlers}
@@ -64,9 +69,9 @@ export function ClubSelector() {
           isDragging ? 'cursor-grabbing' : 'cursor-grab snap-x scroll-smooth'
         }`}
       >
-        {MOCK_CLUBS.map((club) => {
-          const isActive = club.id === activeId;
-          const translatedName = t(club.nameKey);
+        {clubs.map((club) => {
+          const isActive = club.id === activeId || club.slug === activeId;
+          const translatedName = club.isRaw ? club.nameKey : t(club.nameKey);
           return (
             <button
               key={club.id}
@@ -80,13 +85,22 @@ export function ClubSelector() {
             >
               {/* Large Circular Avatar (112px–144px so logos/photos are clearly visible) */}
               <div
-                className={`w-[112px] h-[112px] sm:w-[132px] sm:h-[132px] md:w-[144px] md:h-[144px] rounded-full overflow-hidden transition-all duration-200 relative flex items-center justify-center ${
+                className={`w-[112px] h-[112px] sm:w-[132px] sm:h-[132px] md:w-[144px] md:h-[144px] rounded-full overflow-hidden transition-all duration-200 relative flex items-center justify-center bg-[#D9D9D9] ${
                   isActive
                     ? 'border-[3px] border-[#DE5D8F] shadow-md'
                     : 'border-2 border-[#DFDFE0] group-hover:border-[#8B8B8C]'
                 }`}
               >
-                <div className="w-full h-full bg-[#D9D9D9]" />
+                {club.imageUrl ? (
+                  <img
+                    src={club.imageUrl}
+                    alt={translatedName}
+                    draggable={false}
+                    className="w-full h-full object-cover"
+                  />
+                ) : (
+                  <div className="w-full h-full bg-[#D9D9D9]" />
+                )}
               </div>
 
               {/* Club Title */}

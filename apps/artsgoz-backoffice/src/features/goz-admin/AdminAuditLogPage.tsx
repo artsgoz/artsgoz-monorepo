@@ -1,4 +1,4 @@
-import { backendRequest } from '@base-components';
+import { API_BASE_URL, auth, backendRequest } from '@base-components';
 import { useEffect, useMemo, useState } from 'react';
 import {
   Download,
@@ -24,6 +24,25 @@ interface AuditLogEntry {
   status: 'Approved' | 'Denied' | 'Pending';
 }
 
+interface AuditLogApiItem {
+  id: string;
+  log_code?: string;
+  log_id?: string;
+  actor_name?: string;
+  user_name?: string;
+  user?: string;
+  actor_role?: string;
+  role?: string;
+  action?: string;
+  detail?: string;
+  ip_device?: string;
+  ip_address?: string;
+  device?: string;
+  status?: string;
+  created_at?: string;
+  timestamp?: string;
+}
+
 const ITEMS_PER_PAGE = 12;
 
 function normalizeStatus(raw?: string): AuditLogEntry['status'] {
@@ -37,6 +56,7 @@ export function AdminAuditLogPage() {
   const [logs, setLogs] = useState<AuditLogEntry[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [exporting, setExporting] = useState(false);
 
   const [searchTerm, setSearchTerm] = useState('');
   const [dateFilter, setDateFilter] = useState('กิจกรรมล่าสุด');
@@ -60,21 +80,11 @@ export function AdminAuditLogPage() {
     setLoading(true);
     setError(null);
 
-    void backendRequest<{
-      data: Array<{
-        id: string;
-        log_id?: string;
-        user_name?: string;
-        user?: string;
-        role?: string;
-        action?: string;
-        created_at?: string;
-        timestamp?: string;
-        ip_address?: string;
-        device?: string;
-        status?: string;
-      }>;
-    }>('/admin/audit-logs', {}, true)
+    void backendRequest<{ data: AuditLogApiItem[] }>(
+      '/admin/audit-logs?limit=200',
+      {},
+      true,
+    )
       .then((response) => {
         if (!active) return;
         const list = Array.isArray(response?.data) ? response.data : [];
@@ -82,12 +92,15 @@ export function AdminAuditLogPage() {
           list.map((row) => {
             const rawDate = row.created_at || row.timestamp;
             const ts = rawDate ? new Date(rawDate).getTime() : 0;
+            const actionText = row.detail
+              ? `${row.action || ''}: ${row.detail}`.replace(/^:\s*/, '')
+              : row.action || '—';
             return {
               id: row.id,
-              logId: row.log_id || row.id,
-              user: row.user_name || row.user || '—',
-              role: row.role || 'User',
-              action: row.action || '—',
+              logId: row.log_code || row.log_id || row.id,
+              user: row.actor_name || row.user_name || row.user || '—',
+              role: row.actor_role || row.role || 'User',
+              action: actionText,
               createdAtMs: Number.isNaN(ts) ? 0 : ts,
               timestamp:
                 rawDate && !Number.isNaN(ts)
@@ -100,7 +113,9 @@ export function AdminAuditLogPage() {
                     })
                   : (rawDate ?? '—'),
               ipDevice:
-                [row.ip_address, row.device].filter(Boolean).join(' / ') || '—',
+                row.ip_device ||
+                [row.ip_address, row.device].filter(Boolean).join(' / ') ||
+                '—',
               status: normalizeStatus(row.status),
             };
           }),
@@ -125,7 +140,9 @@ export function AdminAuditLogPage() {
   }, []);
 
   const actionOptions = useMemo(() => {
-    const unique = Array.from(new Set(logs.map((l) => l.action).filter(Boolean)));
+    const unique = Array.from(
+      new Set(logs.map((l) => l.action).filter(Boolean)),
+    );
     return ['ทุกกิจกรรม', ...unique];
   }, [logs]);
 
@@ -151,7 +168,6 @@ export function AdminAuditLogPage() {
 
       const matchAction =
         actionFilter === 'ทุกกิจกรรม' || log.action === actionFilter;
-
       const matchStatus =
         statusFilter === 'ทุกสถานะ' || log.status === statusFilter;
 
@@ -174,14 +190,42 @@ export function AdminAuditLogPage() {
     );
   }, [logs, searchTerm, userFilter, actionFilter, statusFilter, dateFilter]);
 
-  const totalPages = Math.max(1, Math.ceil(filteredLogs.length / ITEMS_PER_PAGE));
+  const totalPages = Math.max(
+    1,
+    Math.ceil(filteredLogs.length / ITEMS_PER_PAGE),
+  );
   const safePage = Math.min(currentPage, totalPages);
   const paginatedLogs = filteredLogs.slice(
     (safePage - 1) * ITEMS_PER_PAGE,
     safePage * ITEMS_PER_PAGE,
   );
 
-  const handleExportCsv = () => {
+  const handleExportCsv = async () => {
+    setExporting(true);
+    try {
+      // Try live backend CSV export endpoint first (from PR #90)
+      if (API_BASE_URL && auth.currentUser) {
+        const token = await auth.currentUser.getIdToken();
+        const res = await fetch(`${API_BASE_URL}/admin/audit-logs/export`, {
+          headers: { Authorization: `Bearer ${token}` },
+        });
+        if (res.ok) {
+          const blob = await res.blob();
+          const url = URL.createObjectURL(blob);
+          const link = document.createElement('a');
+          link.href = url;
+          link.download = `goz-audit-log-${new Date().toISOString().slice(0, 10)}.csv`;
+          link.click();
+          URL.revokeObjectURL(url);
+          return;
+        }
+      }
+    } catch {
+      // Fallback to client-side CSV from loaded rows
+    } finally {
+      setExporting(false);
+    }
+
     const rows = [
       ['Log ID', 'User', 'Role', 'Action', 'Timestamp', 'IP/Device', 'Status'],
       ...filteredLogs.map((l) => [
@@ -207,12 +251,10 @@ export function AdminAuditLogPage() {
   return (
     <GozAdminLayout showTopSearch={false}>
       <div className="w-full max-w-[1120px] mx-auto flex flex-col gap-5 pb-10">
-        {/* Title (Figma 7294:26328) */}
         <h1 className="text-[#1A1C1C] font-bold text-[32px] leading-tight m-0">
           Audit Log
         </h1>
 
-        {/* Search Pill Bar + 4 Filters + Export Pill Button */}
         <div className="flex flex-col gap-4">
           <div className="relative w-full">
             <input
@@ -233,7 +275,6 @@ export function AdminAuditLogPage() {
 
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex flex-wrap items-center gap-2.5">
-              {/* Dropdown 1: Date */}
               <div className="relative">
                 <select
                   value={dateFilter}
@@ -256,7 +297,6 @@ export function AdminAuditLogPage() {
                 />
               </div>
 
-              {/* Dropdown 2: User */}
               <div className="relative">
                 <select
                   value={userFilter}
@@ -279,7 +319,6 @@ export function AdminAuditLogPage() {
                 />
               </div>
 
-              {/* Dropdown 3: Action */}
               <div className="relative">
                 <select
                   value={actionFilter}
@@ -302,7 +341,6 @@ export function AdminAuditLogPage() {
                 />
               </div>
 
-              {/* Dropdown 4: Status */}
               <div className="relative">
                 <select
                   value={statusFilter}
@@ -326,15 +364,15 @@ export function AdminAuditLogPage() {
               </div>
             </div>
 
-            {/* Export Pill Button (Figma 7294:26328) */}
             <button
               type="button"
               id="btn-export-audit"
-              onClick={handleExportCsv}
-              className="flex items-center gap-2 px-5 py-2 rounded-full bg-[#E57DA5] hover:bg-[#DE5D8F] text-white font-bold text-[14px] border-none cursor-pointer transition-colors shadow-xs"
+              disabled={exporting}
+              onClick={() => void handleExportCsv()}
+              className="flex items-center gap-2 px-5 py-2 rounded-full bg-[#E57DA5] hover:bg-[#DE5D8F] disabled:opacity-50 text-white font-bold text-[14px] border-none cursor-pointer transition-colors shadow-xs"
             >
               <Download size={15} strokeWidth={2.2} />
-              <span>ส่งออกข้อมูล</span>
+              <span>{exporting ? 'กำลังส่งออก...' : 'ส่งออกข้อมูล'}</span>
             </button>
           </div>
         </div>
@@ -347,22 +385,16 @@ export function AdminAuditLogPage() {
             className="flex items-center gap-3 px-4 py-3 rounded-[12px] bg-[#F7F7F8] border border-[#E5E5E7] text-[#545455] text-[14px]"
           >
             <AlertCircle size={18} className="text-[#DE5D8F] shrink-0" />
-            <span>
-              ไม่สามารถดึงข้อมูล Audit Log ได้ ({error}) — ตรวจสอบว่า Backend
-              เปิด endpoint <code className="font-mono">GET /admin/audit-logs</code>{' '}
-              และเข้าสู่ระบบด้วยสิทธิ์ผู้ดูแลแล้ว
-            </span>
+            <span>ไม่สามารถดึงข้อมูล Audit Log ได้ ({error})</span>
           </div>
         )}
 
-        {/* Counter */}
         <div className="flex justify-end">
           <span className="text-[#6D6D6D] text-[13px]">
             แสดงทั้งหมด {paginatedLogs.length} จาก {filteredLogs.length} รายการ
           </span>
         </div>
 
-        {/* Clean Bordered Audit Log Table (Figma 7294:26328) */}
         <div className="bg-white rounded-[14px] border border-[#C4C4C8] overflow-hidden">
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse min-w-[900px]">
@@ -442,7 +474,6 @@ export function AdminAuditLogPage() {
           </div>
         </div>
 
-        {/* Bottom Summary Bar (Figma 7294:26328) */}
         <div className="bg-white rounded-[12px] border border-[#EBEBED] shadow-[0_2px_10px_rgba(0,0,0,0.04)] px-5 py-3.5 flex flex-wrap items-center justify-between gap-3 text-[14px] text-[#404041]">
           <span>ทั้งหมด {filteredLogs.length} รายการ</span>
           {totalPages > 1 && (

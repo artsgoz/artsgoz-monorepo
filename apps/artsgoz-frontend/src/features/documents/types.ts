@@ -10,4 +10,5 @@ export interface CurriculumDocumentItem {
   totalCredits: string;
   fileFormat: 'PDF';
   downloadUrl: string;
+  isRaw?: boolean;
 }
