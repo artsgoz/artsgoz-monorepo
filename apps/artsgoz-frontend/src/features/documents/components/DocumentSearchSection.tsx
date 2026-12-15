@@ -2,12 +2,14 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { AnimatePresence, motion } from 'framer-motion';
 import { Check, Search, X } from 'lucide-react';
+import { useAuth } from '@base-components';
 import {
   Chip,
   Pagination,
   SearchFilterButton,
   SearchInput,
 } from '@artsgoz/design-system';
+import { documentApi, type DocumentApiItem } from '../../../api/index.js';
 import { useMobileDetailOverlay } from '../../../hooks/useMobileDetailOverlay.js';
 import {
   ALL_DOCUMENT_DEPARTMENTS,
@@ -21,10 +23,59 @@ import { DocumentDetailPanel } from './DocumentDetailPanel.js';
 
 type DocumentSortKey = 'default' | 'name_asc' | 'department_asc';
 
+const UUID_REGEX =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+const DOC_CATEGORY_LABELS: Record<string, { th: string; en: string }> = {
+  courses: { th: 'รายวิชาและหลักสูตร', en: 'Courses & Curriculum' },
+  scholarships: { th: 'ทุนการศึกษา', en: 'Scholarships' },
+  internships: { th: 'การฝึกงาน', en: 'Internships' },
+  kos: { th: 'ก.อศ. / กิจกรรมนิสิต', en: 'Student Council (GOZ)' },
+  others: { th: 'เอกสารทั่วไป', en: 'General Documents' },
+};
+
+function extractMeta(raw: string, label: string): string {
+  const escaped = label.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const match = raw.match(new RegExp(`^${escaped}:\\s*(.+)$`, 'm'));
+  return match ? match[1].trim() : '';
+}
+
+function mapApiDocumentToItem(doc: DocumentApiItem): CurriculumDocumentItem {
+  const details = doc.details || '';
+  const cat = DOC_CATEGORY_LABELS[(doc.category || 'others').toLowerCase()] ?? {
+    th: doc.category || 'เอกสารทั่วไป',
+    en: doc.category || 'General Documents',
+  };
+  const parsedDept = extractMeta(details, 'ภาควิชา');
+  const parsedTitleEn = extractMeta(details, 'ชื่อภาษาอังกฤษ');
+  const parsedRev = extractMeta(details, 'ฉบับปรับปรุง');
+  const parsedCredits = extractMeta(details, 'หน่วยกิต');
+
+  return {
+    id: doc.id,
+    majorId: doc.category || 'others',
+    titleTh: doc.name,
+    titleEn: parsedTitleEn || doc.name,
+    departmentTh: parsedDept || cat.th,
+    departmentEn: parsedDept || cat.en,
+    revisionTh: parsedRev || details || doc.file_name || cat.th,
+    revisionEn: parsedRev || details || doc.file_name || cat.en,
+    totalCredits: parsedCredits || '',
+    fileFormat: 'PDF',
+    downloadUrl: doc.file_url,
+    isRaw: true,
+  };
+}
+
 export function DocumentSearchSection() {
   const { t, i18n } = useTranslation('student_services');
+  const { user, profile: authProfile } = useAuth();
+  const isAuthenticated = Boolean(user || authProfile);
   const isEn = i18n.language?.startsWith('en');
 
+  const [apiDocuments, setApiDocuments] = useState<CurriculumDocumentItem[] | null>(
+    null,
+  );
   const [searchQuery, setSearchQuery] = useState('');
   const [departmentFilter, setDepartmentFilter] = useState(
     ALL_DOCUMENT_DEPARTMENTS,
@@ -78,7 +129,31 @@ export function DocumentSearchSection() {
     };
   }, [isFilterOpen]);
 
+  // Load live documents (and per-user bookmark flags via OptionalAuth) from Go backend
+  useEffect(() => {
+    let active = true;
+    void documentApi
+      .getDocuments({ limit: 100 })
+      .then((res) => {
+        if (!active || !Array.isArray(res.data) || res.data.length === 0) return;
+        setApiDocuments(res.data.map(mapApiDocumentToItem));
+        if (isAuthenticated) {
+          const serverBookmarked = res.data
+            .filter((d) => d.is_bookmarked)
+            .map((d) => d.id);
+          setBookmarkedIds(new Set(serverBookmarked));
+        }
+      })
+      .catch(() => {
+        // Fallback smoothly to static CURRICULUM_DOCUMENTS when backend is unreachable
+      });
+    return () => {
+      active = false;
+    };
+  }, [isAuthenticated]);
+
   const handleToggleBookmark = (id: string) => {
+    const willBookmark = !bookmarkedIds.has(id);
     setBookmarkedIds((prev) => {
       const next = new Set(prev);
       if (next.has(id)) next.delete(id);
@@ -93,22 +168,44 @@ export function DocumentSearchSection() {
       }
       return next;
     });
+
+    if (isAuthenticated && UUID_REGEX.test(id)) {
+      const req = willBookmark
+        ? documentApi.addDocumentBookmark(id)
+        : documentApi.removeDocumentBookmark(id);
+      void req.catch(() => {
+        // Keep optimistic UI state on transient offline failure
+      });
+    }
   };
 
-  const getDepartmentLabel = (dept: string) =>
-    dept === ALL_DOCUMENT_DEPARTMENTS
-      ? isEn
-        ? 'All Departments'
-        : 'ทุกภาควิชา'
-      : dept;
+  const sourceDocuments = apiDocuments ?? CURRICULUM_DOCUMENTS;
+
+  const departmentOptions = useMemo(() => {
+    if (!apiDocuments) return DOCUMENT_DEPARTMENT_OPTIONS;
+    const unique = Array.from(
+      new Set(apiDocuments.map((d) => d.departmentTh).filter(Boolean)),
+    );
+    return [ALL_DOCUMENT_DEPARTMENTS, ...unique];
+  }, [apiDocuments]);
+
+  const getDepartmentLabel = useCallback(
+    (dept: string) =>
+      dept === ALL_DOCUMENT_DEPARTMENTS
+        ? isEn
+          ? 'All Departments'
+          : 'ทุกภาควิชา'
+        : dept,
+    [isEn],
+  );
 
   const visibleDepartments = useMemo(() => {
     const q = deptSearch.trim().toLowerCase();
-    if (!q) return DOCUMENT_DEPARTMENT_OPTIONS;
-    return DOCUMENT_DEPARTMENT_OPTIONS.filter((opt) =>
+    if (!q) return departmentOptions;
+    return departmentOptions.filter((opt) =>
       getDepartmentLabel(opt).toLowerCase().includes(q),
     );
-  }, [deptSearch, isEn]);
+  }, [deptSearch, departmentOptions, getDepartmentLabel]);
 
   const sortOptions: { key: DocumentSortKey; th: string; en: string }[] = [
     { key: 'default', th: 'ค่าเริ่มต้น', en: 'Default' },
@@ -125,7 +222,7 @@ export function DocumentSearchSection() {
     const locale = isEn ? 'en' : 'th';
     const q = searchQuery.trim().toLowerCase();
 
-    const filtered = CURRICULUM_DOCUMENTS.filter((doc) => {
+    const filtered = sourceDocuments.filter((doc) => {
       const matchesSearch =
         !q ||
         doc.titleTh.toLowerCase().includes(q) ||
@@ -157,7 +254,7 @@ export function DocumentSearchSection() {
       });
     }
     return filtered;
-  }, [searchQuery, departmentFilter, sortBy, savedOnly, bookmarkedIds, isEn]);
+  }, [sourceDocuments, searchQuery, departmentFilter, sortBy, savedOnly, bookmarkedIds, isEn]);
 
   const totalPages = Math.max(
     1,

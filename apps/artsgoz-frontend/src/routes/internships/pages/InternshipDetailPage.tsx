@@ -1,14 +1,18 @@
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { ArrowLeft } from 'lucide-react';
 import { Footer } from '../../../components/Footer/index.js';
+import { internshipApi } from '../../../api/index.js';
 import { PATHS } from '../../paths.js';
 import {
   InternshipDetailPanel,
   getCompanyById,
   getPositionById,
+  mapBackendInternshipToPosition,
   useBookmarkedInternships,
+  type CompanyProfile,
+  type InternshipPosition,
 } from '../../../features/internships/index.js';
 
 export default function InternshipDetailPage() {
@@ -20,12 +24,43 @@ export default function InternshipDetailPage() {
   const fromSaved = Boolean((location.state as { fromSaved?: boolean } | null)?.fromSaved);
 
   const { toggleBookmark, isBookmarked } = useBookmarkedInternships();
-  const position = id ? getPositionById(decodeURIComponent(id)) : undefined;
-  const company = position ? getCompanyById(position.companyId) : undefined;
+  const decodedId = id ? decodeURIComponent(id) : '';
+  const staticPosition = decodedId ? getPositionById(decodedId) : undefined;
+  const [liveData, setLiveData] = useState<{
+    id: string;
+    position: InternshipPosition;
+    company: CompanyProfile;
+  } | null>(null);
 
   useEffect(() => {
     window.scrollTo({ top: 0, behavior: 'auto' });
   }, [id]);
+
+  useEffect(() => {
+    if (!decodedId || staticPosition) return;
+    let active = true;
+    void internshipApi
+      .getInternshipById(decodedId)
+      .then((res) => {
+        if (!active || !res.data) return;
+        const mapped = mapBackendInternshipToPosition(res.data);
+        setLiveData({ id: decodedId, ...mapped });
+      })
+      .catch(() => {
+        // Fallback to not-found UI when offline
+      });
+    return () => {
+      active = false;
+    };
+  }, [decodedId, staticPosition]);
+
+  const position =
+    staticPosition ?? (liveData?.id === decodedId ? liveData.position : undefined);
+  const company = staticPosition
+    ? getCompanyById(staticPosition.companyId)
+    : liveData?.id === decodedId
+      ? liveData.company
+      : undefined;
 
   if (!position) {
     return (

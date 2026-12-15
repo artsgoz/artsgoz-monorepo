@@ -9,12 +9,15 @@ import {
   SearchInput,
 } from '@artsgoz/design-system';
 import { Footer } from '../../../components/Footer/index.js';
+import { internshipApi, type Review } from '../../../api/index.js';
 import { useMobileDetailOverlay } from '../../../hooks/useMobileDetailOverlay.js';
+import hero1 from '../../../assets/internships/internship_hero_1.png';
 import {
   INTERNSHIP_CATEGORIES,
   INTERNSHIPS_PER_PAGE,
   MOCK_INTERNSHIP_REVIEWS,
   SORT_OPTIONS,
+  type InternshipReviewItem,
 } from '../internshipsData.js';
 import { InternshipReviewCard } from '../components/InternshipReviewCard.js';
 import { InternshipReviewDetailPanel } from '../components/InternshipReviewDetailPanel.js';
@@ -25,10 +28,65 @@ type SortOrder = 'newest' | 'oldest' | 'rating_high';
 const REVIEW_BOOKMARK_KEY = 'bookmarked_internships_review';
 const REVIEW_HELPFUL_KEY = 'artsgoz_helpful_reviews_v1';
 
+function mapApiReviewToItem(review: Review): InternshipReviewItem {
+  const categoryKey = (review.language_tag || 'english').toLowerCase();
+  const displayDate =
+    review.date ||
+    (review.created_at
+      ? new Date(review.created_at).toLocaleDateString('th-TH', {
+          day: 'numeric',
+          month: 'short',
+          year: '2-digit',
+        })
+      : '');
+  const displayDateEn =
+    review.date ||
+    (review.created_at
+      ? new Date(review.created_at).toLocaleDateString('en-GB', {
+          day: 'numeric',
+          month: 'short',
+          year: 'numeric',
+        })
+      : '');
+  const author = review.author || 'นิสิตอักษรฯ';
+
+  return {
+    id: review.id,
+    positionKey: review.role,
+    companyKey: review.company,
+    excerptKey: review.content,
+    categoryKey,
+    categoryTagKey: `tags.${categoryKey}`,
+    rating: review.rating || 5,
+    thumbnail: hero1,
+    authorKey: author,
+    dateKey: displayDate,
+    reviewerDisplayTh: author,
+    reviewerDisplayEn: author,
+    reviewDateTh: displayDate,
+    reviewDateEn: displayDateEn,
+    fullReviewTh: review.content,
+    fullReviewEn: review.content,
+    responsibilitiesTh: '',
+    responsibilitiesEn: '',
+    prosTh: '',
+    prosEn: '',
+    consTh: '',
+    consEn: '',
+    interviewReviewTh: '',
+    interviewReviewEn: '',
+    helpfulCount: 0,
+    isRaw: true,
+  };
+}
+
 export default function InternshipReviewPage() {
   const { t, i18n } = useTranslation('internships');
   const isEn = i18n.language?.startsWith('en');
 
+  const [apiReviews, setApiReviews] = useState<InternshipReviewItem[] | null>(
+    null,
+  );
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCategory, setSelectedCategory] = useState('all');
   const [sortBy, setSortBy] = useState<SortOrder>('newest');
@@ -65,6 +123,29 @@ export default function InternshipReviewPage() {
   }, []);
 
   useMobileDetailOverlay(selectedId !== null, handleCloseDetail);
+
+  // Load live approved reviews from Go backend (fallback to MOCK_INTERNSHIP_REVIEWS when offline)
+  useEffect(() => {
+    let active = true;
+    void internshipApi
+      .getPublicReviews({ limit: 100 })
+      .then((res) => {
+        if (!active || !Array.isArray(res.data) || res.data.length === 0) return;
+        setApiReviews(res.data.map(mapApiReviewToItem));
+      })
+      .catch(() => {
+        // Fallback smoothly to static mock reviews
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const sourceReviews = apiReviews ?? MOCK_INTERNSHIP_REVIEWS;
+  const resolveField = useCallback(
+    (item: InternshipReviewItem, key: string) => (item.isRaw ? key : t(key)),
+    [t],
+  );
 
   useEffect(() => {
     if (!isFilterOpen) return;
@@ -130,15 +211,15 @@ export default function InternshipReviewPage() {
 
   const filteredReviews = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
-    const list = MOCK_INTERNSHIP_REVIEWS.filter((item) => {
+    const list = sourceReviews.filter((item) => {
       if (selectedCategory !== 'all' && item.categoryKey !== selectedCategory) {
         return false;
       }
       if (savedOnly && !bookmarkedIds.has(item.id)) return false;
       if (!q) return true;
 
-      const title = t(item.positionKey).toLowerCase();
-      const company = t(item.companyKey).toLowerCase();
+      const title = resolveField(item, item.positionKey).toLowerCase();
+      const company = resolveField(item, item.companyKey).toLowerCase();
       const excerpt = (isEn ? item.fullReviewEn : item.fullReviewTh).toLowerCase();
       const reviewer = (
         isEn ? item.reviewerDisplayEn : item.reviewerDisplayTh
@@ -162,12 +243,13 @@ export default function InternshipReviewPage() {
     }
     return list;
   }, [
+    sourceReviews,
+    resolveField,
     searchQuery,
     selectedCategory,
     savedOnly,
     bookmarkedIds,
     sortBy,
-    t,
     isEn,
     getCategoryLabel,
   ]);
@@ -185,9 +267,9 @@ export default function InternshipReviewPage() {
   const selectedReview = useMemo(
     () =>
       selectedId
-        ? MOCK_INTERNSHIP_REVIEWS.find((r) => r.id === selectedId) ?? null
+        ? sourceReviews.find((r) => r.id === selectedId) ?? null
         : null,
-    [selectedId],
+    [selectedId, sourceReviews],
   );
 
   const isDetailOpen = selectedReview !== null;
@@ -513,8 +595,8 @@ export default function InternshipReviewPage() {
                       <InternshipReviewCard
                         key={review.id}
                         review={review}
-                        title={t(review.positionKey)}
-                        company={t(review.companyKey)}
+                        title={resolveField(review, review.positionKey)}
+                        company={resolveField(review, review.companyKey)}
                         excerpt={
                           isEn ? review.fullReviewEn : review.fullReviewTh
                         }
@@ -590,8 +672,8 @@ export default function InternshipReviewPage() {
                   >
                     <InternshipReviewDetailPanel
                       review={selectedReview}
-                      title={t(selectedReview.positionKey)}
-                      company={t(selectedReview.companyKey)}
+                      title={resolveField(selectedReview, selectedReview.positionKey)}
+                      company={resolveField(selectedReview, selectedReview.companyKey)}
                       isEn={isEn}
                       isBookmarked={bookmarkedIds.has(selectedReview.id)}
                       isHelpful={helpfulIds.has(selectedReview.id)}
