@@ -143,17 +143,17 @@ export const MOCK_INTERNSHIP_REVIEWS: InternshipReview[] = [
 ];
 
 export const LANGUAGE_FILTER_TAGS = [
-  { key: 'all', labelKey: 'internships.filter.all' },
-  { key: 'japanese', labelKey: 'internships.tags.japanese' },
-  { key: 'chinese', labelKey: 'internships.tags.chinese' },
-  { key: 'spanish', labelKey: 'internships.tags.spanish' },
-  { key: 'french', labelKey: 'internships.tags.french' },
-  { key: 'korean', labelKey: 'internships.tags.korean' },
-  { key: 'german', labelKey: 'internships.tags.german' },
-  { key: 'english', labelKey: 'internships.tags.english' },
+  { key: 'all', labelKey: 'filter.all' },
+  { key: 'japanese', labelKey: 'tags.japanese' },
+  { key: 'chinese', labelKey: 'tags.chinese' },
+  { key: 'spanish', labelKey: 'tags.spanish' },
+  { key: 'french', labelKey: 'tags.french' },
+  { key: 'korean', labelKey: 'tags.korean' },
+  { key: 'german', labelKey: 'tags.german' },
+  { key: 'english', labelKey: 'tags.english' },
 ] as const;
 
 export const SORT_OPTIONS = [
-  { key: 'newest', labelKey: 'internships.sort.newest' },
-  { key: 'oldest', labelKey: 'internships.sort.oldest' },
+  { key: 'newest', labelKey: 'sort.newest' },
+  { key: 'oldest', labelKey: 'sort.oldest' },
 ] as const;

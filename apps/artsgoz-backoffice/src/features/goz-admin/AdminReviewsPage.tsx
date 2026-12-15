@@ -12,12 +12,13 @@ import { GozAdminLayout } from './GozAdminLayout';
 
 interface InternshipReview {
   id: string;
-  tag: 'รีวิว' | 'รอการแก้ไข' | 'รอตรวจสอบ';
+  tag: 'รีวิว' | 'ปฏิเสธแล้ว' | 'รอตรวจสอบ';
   company: string;
   role: string;
   description: string;
   reviewerName: string;
   timestamp: string;
+  createdAtMs: number;
 }
 
 export function AdminReviewsPage() {
@@ -53,7 +54,13 @@ export function AdminReviewsPage() {
               description: review.content,
               reviewerName: review.author,
               timestamp: new Date(review.created_at).toLocaleString(),
-              tag: review.status === 'approved' ? 'รีวิว' : 'รอตรวจสอบ',
+              createdAtMs: new Date(review.created_at).getTime(),
+              tag:
+                review.status === 'approved'
+                  ? 'รีวิว'
+                  : review.status === 'rejected'
+                    ? 'ปฏิเสธแล้ว'
+                    : 'รอตรวจสอบ',
             })),
           );
       })
@@ -113,6 +120,42 @@ export function AdminReviewsPage() {
     }
   };
 
+  const handleReject = async () => {
+    if (saving) return;
+    if (selectedIds.length === 0) {
+      showToast('กรุณาเลือกรายการที่ต้องการปฏิเสธ');
+      return;
+    }
+    setSaving(true);
+    setError(null);
+    try {
+      await Promise.all(
+        selectedIds.map((id) =>
+          backendRequest(
+            `/admin/reviews/${id}/reject`,
+            { method: 'PUT', body: JSON.stringify({ reason: 'ไม่ผ่านเกณฑ์การตรวจสอบ' }) },
+            true,
+          ),
+        ),
+      );
+      setReviews((prev) =>
+        prev.map((r) =>
+          selectedIds.includes(r.id)
+            ? { ...r, tag: 'ปฏิเสธแล้ว' as const }
+            : r,
+        ),
+      );
+      setSelectedIds([]);
+      showToast('ปฏิเสธรีวิวที่เลือกเรียบร้อยแล้ว');
+    } catch (cause) {
+      setError(
+        cause instanceof Error ? cause.message : 'Unable to reject reviews.',
+      );
+    } finally {
+      setSaving(false);
+    }
+  };
+
   const handleDelete = async () => {
     if (saving) return;
     if (selectedIds.length === 0) {
@@ -138,6 +181,23 @@ export function AdminReviewsPage() {
       setSaving(false);
     }
   };
+
+  const visibleReviews = [...reviews]
+    .filter((rev) => {
+      const q = searchTerm.trim().toLowerCase();
+      if (!q) return true;
+      return (
+        rev.company.toLowerCase().includes(q) ||
+        rev.role.toLowerCase().includes(q) ||
+        rev.description.toLowerCase().includes(q) ||
+        rev.reviewerName.toLowerCase().includes(q)
+      );
+    })
+    .sort((a, b) =>
+      sortOrder === 'เก่าที่สุด'
+        ? a.createdAtMs - b.createdAtMs
+        : b.createdAtMs - a.createdAtMs,
+    );
 
   return (
     <GozAdminLayout showTopSearch={false}>
@@ -237,6 +297,16 @@ export function AdminReviewsPage() {
               </button>
               <button
                 type="button"
+                id="btn-reject-reviews"
+                disabled={saving}
+                onClick={handleReject}
+                className="px-5 py-2 rounded-[8px] bg-[#FEF2F2] hover:bg-[#FEE2E2] text-[#C5221F] font-bold text-[14px] border-none cursor-pointer transition-colors shadow-xs active:scale-95"
+                style={{ fontFamily: 'ChulaCharasNew, sans-serif' }}
+              >
+                ปฏิเสธ
+              </button>
+              <button
+                type="button"
                 id="btn-approve-reviews"
                 disabled={saving}
                 onClick={handleApprove}
@@ -255,13 +325,13 @@ export function AdminReviewsPage() {
             className="text-[#8B8B8C] text-[13px]"
             style={{ fontFamily: 'ChulaCharasNew, sans-serif' }}
           >
-            แสดงทั้งหมด {reviews.length} รายการ
+            แสดงทั้งหมด {visibleReviews.length} รายการ
           </span>
         </div>
 
         {/* Cards Grid (2 Columns, matching Node 7354:26708) */}
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          {reviews.map((rev) => {
+          {visibleReviews.map((rev) => {
             const isSelected = selectedIds.includes(rev.id);
             return (
               <div
