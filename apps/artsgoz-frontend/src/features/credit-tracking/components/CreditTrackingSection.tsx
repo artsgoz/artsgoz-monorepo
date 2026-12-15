@@ -1,6 +1,19 @@
 import { useState, useMemo, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
-import type { AcademicProfile, Subject, CategoryProgress } from '../types.js';
+import { useAuth } from '@base-components';
+import {
+  academicApi,
+  userApi,
+  type CurriculumItem,
+  type SectionType,
+  type TrackedCourseItem,
+} from '../../../api/index.js';
+import type {
+  AcademicProfile,
+  Subject,
+  SubjectCategory,
+  CategoryProgress,
+} from '../types.js';
 import { CATEGORIES_CONFIG, MAJOR_OPTIONS, MINOR_OPTIONS, CURRICULUM_OPTIONS } from '../constants.js';
 import { DropdownMenuContainer } from './DropdownMenuContainer.js';
 import { PDPAForm } from './PDPAForm.js';
@@ -15,8 +28,68 @@ import { generateSubjectsForProfile } from '../utils/subjectGenerator.js';
 
 type AppStep = 'pdpa' | 'setup' | 'dashboard';
 
+const UUID_REGEX =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+function mapSectionTypeToCategory(sec: SectionType): SubjectCategory {
+  switch (sec) {
+    case 'BASIC':
+      return 'categories.basic';
+    case 'GENERAL':
+      return 'categories.general';
+    case 'MINOR':
+      return 'categories.minor';
+    case 'FREE':
+      return 'categories.free';
+    case 'SPECIFIC_REQUIREMENT':
+    case 'SPECIALIZED':
+    case 'SURVEY':
+    default:
+      return 'categories.major';
+  }
+}
+
+function mapTrackedCourseToSubject(item: TrackedCourseItem): Subject {
+  return {
+    id: item.course_id,
+    code: item.course_code,
+    nameKey: item.name,
+    credits: item.credits,
+    category: mapSectionTypeToCategory(item.section_type),
+    semester: item.semester || 1,
+    completed: item.completed,
+    group: item.group_name || item.section_title || undefined,
+    isCustom: item.is_custom,
+  };
+}
+
+function findMatchingCurriculum(
+  curricula: CurriculumItem[],
+  majorKey: string,
+  minorKey: string,
+): CurriculumItem | undefined {
+  const deptCode = majorKey
+    .replace(/^credit_tracking\./, '')
+    .replace(/^majors\./, '');
+  const hasMinor = Boolean(
+    minorKey && minorKey !== 'minors.none' && minorKey !== 'profile.select_minor',
+  );
+  const desiredTrack = hasMinor ? 'MAJOR_MINOR' : 'SINGLE_MAJOR';
+  return (
+    curricula.find(
+      (c) =>
+        c.department?.code === deptCode && c.track_type === desiredTrack,
+    ) ?? curricula.find((c) => c.department?.code === deptCode)
+  );
+}
+
 export function CreditTrackingSection() {
   const { t } = useTranslation('credit_tracking');
+  const { user } = useAuth();
+  const [curricula, setCurricula] = useState<CurriculumItem[]>([]);
+  const [activeCurriculumId, setActiveCurriculumId] = useState<string | null>(
+    null,
+  );
   const [step, setStep] = useState<AppStep>(() => {
     if (typeof window !== 'undefined') {
       try {
@@ -93,6 +166,70 @@ export function CreditTrackingSection() {
 
   const [storageError, setStorageError] = useState<string | null>(null);
 
+  // Load available curricula from backend
+  useEffect(() => {
+    let active = true;
+    void academicApi
+      .getCurricula()
+      .then((res) => {
+        if (active && Array.isArray(res.data)) {
+          setCurricula(res.data);
+        }
+      })
+      .catch(() => {
+        // Offline/mock fallback handled seamlessly
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  // Sync PDPA status and student credit tracking overview when logged in
+  useEffect(() => {
+    if (!user) return;
+    let active = true;
+    void Promise.all([
+      userApi.getPdpaStatus(),
+      academicApi.getCreditTrackingSubjects(),
+    ])
+      .then(([pdpaRes, trackingRes]) => {
+        if (!active) return;
+        const agreed = pdpaRes.data?.agreed === true;
+        const overview = trackingRes.data;
+        if (overview?.curriculum) {
+          const deptCode = overview.curriculum.department?.code || 'thai';
+          const matchedMinor = overview.minor_department_id
+            ? curricula.find(
+                (c) =>
+                  c.track_type === 'MINOR' &&
+                  c.department_id === overview.minor_department_id,
+              )
+            : undefined;
+          const minorCode = matchedMinor?.department?.code;
+          const syncedProfile: AcademicProfile = {
+            major: `majors.${deptCode}`,
+            minor: minorCode ? `minors.${minorCode}` : 'minors.none',
+            curriculum: overview.curriculum.active_year || '2566',
+          };
+          const syncedSubjects = overview.subjects.map(mapTrackedCourseToSubject);
+          setActiveCurriculumId(overview.curriculum.id);
+          setProfile(syncedProfile);
+          if (syncedSubjects.length > 0) {
+            setSubjects(syncedSubjects);
+          }
+          setStep('dashboard');
+        } else if (agreed) {
+          setStep((prev) => (prev === 'pdpa' ? 'setup' : prev));
+        }
+      })
+      .catch(() => {
+        // Keep localStorage state if backend is offline
+      });
+    return () => {
+      active = false;
+    };
+  }, [user, curricula]);
+
   useEffect(() => {
     const handleError = (e: Event) => {
       const customEvent = e as CustomEvent<{ message: string }>;
@@ -121,6 +258,43 @@ export function CreditTrackingSection() {
   const handleConfirmPDPA = () => {
     setStep('setup');
     saveState('setup', profile, subjects);
+    if (user) {
+      void userApi.recordPdpa(true, '1.0').catch(() => undefined);
+    }
+  };
+
+  const syncCurriculumProfile = async (setupProfile: AcademicProfile) => {
+    if (!user || curricula.length === 0) return;
+    const matched = findMatchingCurriculum(
+      curricula,
+      setupProfile.major,
+      setupProfile.minor,
+    );
+    if (!matched) return;
+    const minorCode = (setupProfile.minor || '')
+      .replace(/^credit_tracking\./, '')
+      .replace(/^minors\./, '');
+    const matchedMinor =
+      minorCode && minorCode !== 'none' && minorCode !== 'profile.select_minor'
+        ? curricula.find(
+            (c) => c.track_type === 'MINOR' && c.department?.code === minorCode,
+          )
+        : undefined;
+    try {
+      await academicApi.updateCreditTrackingProfile({
+        curriculum_id: matched.id,
+        minor_department_id: matchedMinor?.department_id ?? null,
+      });
+      setActiveCurriculumId(matched.id);
+      const res = await academicApi.getCreditTrackingSubjects(matched.id);
+      if (res.data?.subjects?.length) {
+        const mapped = res.data.subjects.map(mapTrackedCourseToSubject);
+        setSubjects(mapped);
+        saveState('dashboard', setupProfile, mapped);
+      }
+    } catch {
+      // Keep local generated subjects if backend fails
+    }
   };
 
   const handleConfirmSetup = (setupProfile: AcademicProfile) => {
@@ -129,26 +303,62 @@ export function CreditTrackingSection() {
     setSubjects(newSubjects);
     setStep('dashboard');
     saveState('dashboard', setupProfile, newSubjects);
+    void syncCurriculumProfile(setupProfile);
   };
 
   const handleToggleSubject = (id: string) => {
+    const target = subjects.find((s) => s.id === id);
+    const nextCompleted = target ? !target.completed : true;
     const nextSubjects = subjects.map((sub) =>
-      sub.id === id ? { ...sub, completed: !sub.completed } : sub
+      sub.id === id ? { ...sub, completed: nextCompleted } : sub
     );
     setSubjects(nextSubjects);
     saveState(step, profile, nextSubjects);
+
+    if (user && UUID_REGEX.test(id)) {
+      void academicApi
+        .upsertStudentCourse(id, {
+          semester: target?.semester ?? 1,
+          completed: nextCompleted,
+        })
+        .catch(() => undefined);
+    }
   };
 
   const handleAddSubject = (newSub: Subject) => {
     const nextSubjects = [...subjects, newSub];
     setSubjects(nextSubjects);
     saveState(step, profile, nextSubjects);
+
+    if (user) {
+      void academicApi
+        .addCustomSubject({
+          course_code: newSub.code,
+          name: newSub.nameKey,
+          credits: newSub.credits,
+          semester: newSub.semester || 1,
+          completed: newSub.completed,
+        })
+        .then((res) => {
+          if (res.data?.course_id) {
+            const persisted = mapTrackedCourseToSubject(res.data);
+            setSubjects((prev) =>
+              prev.map((s) => (s.id === newSub.id ? persisted : s)),
+            );
+          }
+        })
+        .catch(() => undefined);
+    }
   };
 
   const handleDeleteSubject = (id: string) => {
     const nextSubjects = subjects.filter((sub) => sub.id !== id);
     setSubjects(nextSubjects);
     saveState(step, profile, nextSubjects);
+
+    if (user && UUID_REGEX.test(id)) {
+      void academicApi.deleteCustomSubject(id).catch(() => undefined);
+    }
   };
 
   const handleUpdateMajor = (newMajor: string) => {
@@ -161,6 +371,7 @@ export function CreditTrackingSection() {
     setProfile(nextProfile);
     setSubjects(nextSubjects);
     saveState(step, nextProfile, nextSubjects);
+    void syncCurriculumProfile(nextProfile);
   };
 
   const handleUpdateMinor = (newMinor: string) => {
@@ -170,6 +381,7 @@ export function CreditTrackingSection() {
     setProfile(nextProfile);
     setSubjects(nextSubjects);
     saveState(step, nextProfile, nextSubjects);
+    void syncCurriculumProfile(nextProfile);
   };
 
   const handleUpdateCurriculum = (newCurriculum: string) => {
@@ -177,6 +389,9 @@ export function CreditTrackingSection() {
     const nextProfile = { ...profile, curriculum: newCurriculum };
     setProfile(nextProfile);
     saveState(step, nextProfile, subjects);
+    if (user && activeCurriculumId) {
+      void syncCurriculumProfile(nextProfile);
+    }
   };
 
   const handleConfirmPlan = () => {
