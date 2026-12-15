@@ -3,6 +3,7 @@ import { useState, useRef } from 'react';
 import { useNavigate } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import {
+  CULoginButton,
   SearchInput,
   StudentProfileCard,
   ManageAccountCard,
@@ -110,12 +111,9 @@ export function NavActions({ isLoggedIn, onLogin, onLogout }: NavActionsProps) {
               ))}
           </>
         ) : (
-          <button
-            className="rounded-lg px-4 py-2 hover:bg-gray-100"
-            onClick={handleLoginClick}
-          >
-            เข้าสู่ระบบ
-          </button>
+          <CULoginButton onClick={handleLoginClick}>
+            {t('navbar.login', { defaultValue: 'เข้าสู่ระบบ' })}
+          </CULoginButton>
         )}
       </div>
     </>

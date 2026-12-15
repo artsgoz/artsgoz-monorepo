@@ -80,23 +80,20 @@ export function CurriculumView({ profile }: CurriculumViewProps) {
 
   return (
     <div
-      className="w-full space-y-10 min-w-0"
+      className="w-full max-w-[1062px] mx-auto space-y-8 sm:space-y-10 min-w-0"
       style={{ fontFamily: 'ChulaCharasNew, sans-serif' }}
     >
       {/* ───── Top Section: Title + Curriculum Overview ───── */}
-      <div className="flex flex-col gap-6 w-full max-w-[744px] min-w-0">
+      <div className="flex flex-col gap-4 sm:gap-6 w-full max-w-[744px] min-w-0">
         <div>
-          <h1
-            className="text-black truncate"
-            style={{ fontSize: '28px', fontWeight: 700, lineHeight: '36px' }}
-          >
+          <h1 className="m-0 text-black text-[22px] sm:text-[28px] font-bold leading-snug sm:leading-[36px] break-words">
             {t('curriculum.title')} ({totalCreditsDisplay})
           </h1>
         </div>
 
         {/* Curriculum overview table */}
         <div
-          className="w-full overflow-auto rounded-[12px] border border-[#D0D0D1]/30"
+          className="w-full overflow-x-auto rounded-[12px] border border-[#D0D0D1]/30"
           style={{ background: '#F7F8F9' }}
         >
           <table
@@ -184,46 +181,31 @@ export function CurriculumView({ profile }: CurriculumViewProps) {
       </div>
 
       {/* ───── Information Section ───── */}
-      <div className="flex flex-col gap-6 w-full min-w-0">
+      <div className="flex flex-col gap-5 sm:gap-6 w-full min-w-0">
         {/* Info Header */}
-        <div className="flex flex-col gap-3 min-w-0">
-          <h2
-            className="text-black truncate"
-            style={{ fontSize: '28px', fontWeight: 700, lineHeight: '36px' }}
-          >
+        <div className="flex flex-col gap-2 sm:gap-3 min-w-0">
+          <h2 className="m-0 text-black text-[22px] sm:text-[28px] font-bold leading-snug sm:leading-[36px] break-words">
             {majorDisplayTitle}
           </h2>
-          <p
-            className="text-black break-words"
-            style={{ fontSize: '16px', fontWeight: 400, lineHeight: '24px' }}
-          >
+          <p className="m-0 text-black text-[14.5px] sm:text-[16px] font-normal leading-relaxed break-words">
             {t('curriculum.req_details_desc')}
           </p>
         </div>
 
-        {/* Curriculum Breakdown Table */}
-        <div style={{ maxWidth: '649px' }} className="w-full min-w-0 overflow-auto">
+        {/* Curriculum Breakdown Table — responsive grid without horizontal overflow on mobile */}
+        <div className="w-full max-w-[680px] min-w-0">
           {/* Header row */}
           <div
-            className="flex items-center justify-between pb-2 mb-1 min-w-[500px]"
+            className="grid grid-cols-[1.25fr_54px_1.15fr] sm:grid-cols-[1fr_100px_1fr] gap-x-2 sm:gap-x-4 items-center pb-2 mb-1"
             style={{ borderBottom: '1px solid #D0D0D1' }}
           >
-            <span
-              className="flex-1 text-black"
-              style={{ fontSize: '18px', fontWeight: 700, lineHeight: '24px' }}
-            >
+            <span className="text-black text-[14.5px] sm:text-[18px] font-bold leading-snug">
               {t('curriculum.col_component')}
             </span>
-            <span
-              className="w-[100px] text-center text-black"
-              style={{ fontSize: '18px', fontWeight: 700, lineHeight: '24px' }}
-            >
+            <span className="text-center text-black text-[14.5px] sm:text-[18px] font-bold leading-snug">
               {t('curriculum.col_credits')}
             </span>
-            <span
-              className="flex-1 text-black text-right"
-              style={{ fontSize: '18px', fontWeight: 700, lineHeight: '24px' }}
-            >
+            <span className="text-black text-right text-[14.5px] sm:text-[18px] font-bold leading-snug">
               {t('curriculum.col_details')}
             </span>
           </div>
@@ -232,42 +214,26 @@ export function CurriculumView({ profile }: CurriculumViewProps) {
           {curriculumRows.map((row, idx) => (
             <div
               key={idx}
-              className="flex items-center justify-between py-3 min-w-[500px]"
+              className="grid grid-cols-[1.25fr_54px_1.15fr] sm:grid-cols-[1fr_100px_1fr] gap-x-2 sm:gap-x-4 items-start py-2.5 sm:py-3"
               style={{
                 borderBottom: idx < curriculumRows.length - 1 ? '1px solid #F0F0F0' : 'none',
               }}
             >
               <span
-                className="flex-1 text-black truncate pr-2"
-                style={{
-                  fontSize: '16px',
-                  fontWeight: 400,
-                  lineHeight: '24px',
-                  paddingLeft: row.isIndented ? '32px' : '0',
-                  color: row.isIndented ? '#6D6D6D' : '#000000',
-                }}
+                className={`text-[13.5px] sm:text-[16px] font-normal leading-snug break-words ${
+                  row.isIndented ? 'pl-4 sm:pl-8 text-[#6D6D6D]' : 'text-black'
+                }`}
               >
                 {row.part}
               </span>
               <span
-                className="w-[100px] text-center"
-                style={{
-                  fontSize: '16px',
-                  fontWeight: 400,
-                  lineHeight: '24px',
-                  color: row.isIndented ? '#6D6D6D' : '#000000',
-                }}
+                className={`text-center text-[13.5px] sm:text-[16px] font-normal leading-snug ${
+                  row.isIndented ? 'text-[#6D6D6D]' : 'text-black'
+                }`}
               >
                 {row.credits}
               </span>
-              <span
-                className="flex-1 text-right text-black truncate pl-2"
-                style={{
-                  fontSize: '16px',
-                  fontWeight: 400,
-                  lineHeight: '24px',
-                }}
-              >
+              <span className="text-right text-black text-[13.5px] sm:text-[16px] font-normal leading-snug break-words">
                 {row.detail}
               </span>
             </div>
@@ -467,16 +433,9 @@ export function CurriculumView({ profile }: CurriculumViewProps) {
         )}
 
         {/* Orange Warning Banner */}
-        <div
-          className="flex items-center gap-3 w-full"
-          style={{
-            backgroundColor: '#EE8A50',
-            borderRadius: '11px',
-            padding: '12px 24px',
-          }}
-        >
+        <div className="flex items-start sm:items-center gap-3 w-full bg-[#EE8A50] rounded-[11px] px-4 py-3.5 sm:px-6 sm:py-4">
           <div
-            className="flex items-center justify-center shrink-0"
+            className="flex items-center justify-center shrink-0 mt-0.5 sm:mt-0"
             style={{
               width: 24,
               height: 24,
@@ -486,10 +445,7 @@ export function CurriculumView({ profile }: CurriculumViewProps) {
           >
             <MessageSquareWarning size={16} style={{ color: '#EE8A50' }} />
           </div>
-          <span
-            className="text-white break-words"
-            style={{ fontSize: '18px', fontWeight: 700, lineHeight: '24px' }}
-          >
+          <span className="text-white text-[15px] sm:text-[18px] font-bold leading-snug sm:leading-[24px] break-words">
             {t('curriculum.warning_note')}
           </span>
         </div>

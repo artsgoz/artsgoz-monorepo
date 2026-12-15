@@ -1,30 +1,51 @@
+import { useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { Professor } from '../types.js';
 
 interface ProfessorDetailPanelProps {
   professor: Professor;
   onBack: () => void;
+  scrollableBody?: boolean;
 }
 
-export function ProfessorDetailPanel({ professor, onBack }: ProfessorDetailPanelProps) {
-  const { t } = useTranslation('student_services');
-  const resolveText = (val: string) => (professor.isRaw ? val : t(val));
+export function ProfessorDetailPanel({
+  professor,
+  onBack,
+  scrollableBody = false,
+}: ProfessorDetailPanelProps) {
+  const { t, i18n } = useTranslation('student_services');
+  const isEn = i18n.language?.startsWith('en');
+  const scrollRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (scrollableBody && scrollRef.current) {
+      scrollRef.current.scrollTo({ top: 0, behavior: 'auto' });
+    }
+  }, [professor.id, scrollableBody]);
+
+  const headlineName =
+    isEn && professor.nameEn ? professor.nameEn : professor.nameTh;
+  const subName =
+    isEn && professor.nameEn
+      ? professor.nameTh
+      : professor.nameEn && professor.nameEn !== professor.nameTh
+        ? professor.nameEn
+        : professor.department;
 
   return (
     <div
-      className="bg-white border border-[#D0D0D1] rounded-xl flex flex-col overflow-y-auto w-full min-w-0"
-      style={{ gap: '10px' }}
+      className={`bg-white border border-[#D0D0D1] rounded-xl flex flex-col overflow-hidden w-full min-w-0 ${
+        scrollableBody ? 'h-full' : ''
+      }`}
     >
-      {/* Back button header */}
-      <div
-        className="flex items-center border-b border-[#BBBBBB] shrink-0 px-4 sm:px-8 py-4 sm:py-6 min-h-[64px] sm:min-h-[100px]"
-      >
+      {/* Back button header (pinned) */}
+      <div className="flex items-center border-b border-[#ECECEC] shrink-0 px-4 sm:px-8 py-3.5 sm:py-5 min-h-[60px] sm:min-h-[76px]">
         <button
           type="button"
           onClick={onBack}
-          className="flex items-center justify-center border-none bg-transparent cursor-pointer"
+          className="flex items-center justify-center rounded-full hover:bg-[#F5F5F6] transition-colors border-none bg-transparent cursor-pointer"
           aria-label={t('professors.back')}
-          style={{ width: '48px', height: '48px' }}
+          style={{ width: '44px', height: '44px' }}
         >
           <svg
             width="12"
@@ -44,41 +65,113 @@ export function ProfessorDetailPanel({ professor, onBack }: ProfessorDetailPanel
         </button>
       </div>
 
-      {/* Content area */}
-      <div className="flex flex-col px-4 sm:px-8 pb-8 min-w-0" style={{ gap: '10px' }}>
-        {/* Photo + name */}
-        <div
-          className="flex items-center flex-col sm:flex-row gap-4 sm:gap-8 lg:gap-[94px] pt-4"
-        >
-          <div
-            className="rounded-full shrink-0 bg-[#D9D9D9] w-28 h-28 sm:w-36 sm:h-36 lg:w-[192px] lg:h-[192px]"
-          />
-          <span
-            className="font-[ChulaCharasNew] text-[#DE5D8F] break-words text-2xl sm:text-3xl lg:text-[32px] font-bold text-center sm:text-left max-w-full"
-          >
-            {resolveText(professor.nameKey)}
-          </span>
+      {/* Content area — only fields present in Excel */}
+      <div
+        ref={scrollRef}
+        className={`flex flex-col px-6 sm:px-10 pb-10 pt-5 min-w-0 gap-6 ${
+          scrollableBody
+            ? 'flex-1 min-h-0 overflow-y-auto overscroll-contain'
+            : ''
+        }`}
+      >
+        {/* Avatar + Name */}
+        <div className="flex items-start sm:items-center flex-col sm:flex-row gap-5 sm:gap-8 pt-4">
+          <div className="rounded-full shrink-0 bg-[#D9D9D9] w-24 h-24 sm:w-32 sm:h-32" />
+          <div className="flex flex-col gap-1.5 min-w-0 text-left">
+            <span className="font-[ChulaCharasNew] text-[#DE5D8F] break-words text-[22px] sm:text-[26px] font-bold leading-normal text-left max-w-full">
+              {headlineName}
+            </span>
+            <span className="font-[ChulaCharasNew] text-[#6D6D6D] break-words text-[15px] sm:text-[16px] font-normal leading-normal text-left">
+              {subName}
+            </span>
+          </div>
         </div>
 
-        {/* Info table rows */}
-        <div className="flex flex-col mt-4 min-w-0" style={{ gap: '16px' }}>
-          <InfoRow label={t('professors.abbreviation_label')} value={resolveText(professor.abbreviationKey)} />
-          <InfoRow label={t('professors.department_agency_label')} value={resolveText(professor.departmentKey)} />
-          <InfoRow label={t('professors.location_label')} value={resolveText(professor.locationKey)} />
+        {/* Info rows (all flush left — renders only non-empty fields) */}
+        <div className="flex flex-col mt-2 pt-6 border-t border-[#ECECEC] min-w-0 gap-5">
+          {professor.nameTh && (
+            <InfoRow
+              label={t('professors.name_th_label', {
+                defaultValue: isEn ? 'Full Name (Thai)' : 'ชื่อ-นามสกุล (ไทย)',
+              })}
+              value={professor.nameTh}
+            />
+          )}
+          {professor.nameEn && (
+            <InfoRow
+              label={t('professors.name_en_label', {
+                defaultValue: isEn
+                  ? 'Full Name (English)'
+                  : 'ชื่อ-นามสกุล (อังกฤษ)',
+              })}
+              value={professor.nameEn}
+            />
+          )}
+          {professor.abbreviation && (
+            <InfoRow
+              label={t('professors.abbreviation_label', {
+                defaultValue: isEn ? 'Instructor Code' : 'ชื่อย่ออาจารย์',
+              })}
+              value={professor.abbreviation}
+            />
+          )}
+          {professor.department && (
+            <InfoRow
+              label={t('professors.department_agency_label', {
+                defaultValue: isEn ? 'Department / Affiliation' : 'สังกัดภาควิชา',
+              })}
+              value={professor.department}
+            />
+          )}
+          {professor.email && (
+            <InfoRow
+              label={t('professors.email_label', {
+                defaultValue: isEn ? 'Email' : 'อีเมล',
+              })}
+              value={professor.email}
+            />
+          )}
+          {professor.status && (
+            <InfoRow
+              label={t('professors.status_label', {
+                defaultValue: isEn ? 'Status' : 'สถานะ',
+              })}
+              value={professor.status}
+            />
+          )}
+          {professor.location && (
+            <InfoRow
+              label={t('professors.location_label', {
+                defaultValue: isEn ? 'Office / Location' : 'ห้องพักอาจารย์',
+              })}
+              value={professor.location}
+            />
+          )}
+          {professor.qualifications && professor.qualifications.length > 0 && (
+            <InfoRow
+              label={t('professors.qualifications_label', {
+                defaultValue: isEn ? 'Qualifications' : 'คุณวุฒิ',
+              })}
+              value={professor.qualifications.join('\n')}
+            />
+          )}
+          {professor.courses && professor.courses.length > 0 && (
+            <InfoRow
+              label={t('professors.courses_label', {
+                defaultValue: isEn ? 'Courses Taught' : 'รายวิชาที่สอน',
+              })}
+              value={professor.courses.join('\n')}
+            />
+          )}
+          {professor.achievements && professor.achievements.length > 0 && (
+            <InfoRow
+              label={t('professors.achievements_label', {
+                defaultValue: isEn ? 'Achievements' : 'ผลงานทางวิชาการ',
+              })}
+              value={professor.achievements.join('\n')}
+            />
+          )}
         </div>
-
-        {/* Achievements section */}
-        <InfoSection
-          title={t('professors.achievements_label')}
-          items={professor.achievementsKeys}
-          isRaw={professor.isRaw}
-        />
-
-        {/* Qualifications section */}
-        <InfoSection title={t('professors.qualifications_label')} items={professor.qualificationsKeys} isRaw={professor.isRaw} />
-
-        {/* Courses section */}
-        <InfoSection title={t('professors.courses_label')} items={professor.coursesKeys} isRaw={professor.isRaw} />
       </div>
     </div>
   );
@@ -91,53 +184,16 @@ interface InfoRowProps {
 
 function InfoRow({ label, value }: InfoRowProps) {
   return (
-    <div className="flex items-start sm:items-center flex-col sm:flex-row gap-1 sm:gap-6 lg:gap-[35px] min-h-[36px]">
-      <div className="flex items-center justify-start sm:justify-center shrink-0 min-w-0 sm:min-w-[189px]">
-        <span
-          className="font-[ChulaCharasNew] text-[#DE5D8F] font-bold break-words text-lg sm:text-xl lg:text-[24px]"
-        >
+    <div className="flex items-start sm:items-baseline flex-col sm:flex-row gap-1 sm:gap-6 min-h-[34px]">
+      <div className="flex items-center justify-start text-left shrink-0 sm:w-[200px]">
+        <span className="font-[ChulaCharasNew] text-[#DE5D8F] font-bold break-words text-[16px] sm:text-[17px] text-left leading-normal">
           {label}
         </span>
       </div>
-      <div className="flex items-center flex-1 min-w-0">
-        <span
-          className="font-[ChulaCharasNew] text-[#000000] break-words text-base sm:text-lg lg:text-[20px] font-normal"
-        >
+      <div className="flex items-center justify-start text-left flex-1 min-w-0">
+        <span className="font-[ChulaCharasNew] text-[#000000] break-words whitespace-pre-line text-[15.5px] sm:text-[16px] font-normal text-left leading-normal">
           {value}
         </span>
-      </div>
-    </div>
-  );
-}
-
-interface InfoSectionProps {
-  title: string;
-  items: string[];
-  isRaw?: boolean;
-}
-
-function InfoSection({ title, items, isRaw = false }: InfoSectionProps) {
-  const { t } = useTranslation('student_services');
-
-  return (
-    <div className="flex flex-col min-w-0" style={{ gap: '12px', marginTop: '10px' }}>
-      <div className="flex items-center" style={{ minHeight: '30px' }}>
-        <span
-          className="font-[ChulaCharasNew] text-[#E57DA5] break-words text-lg sm:text-xl lg:text-[24px] font-bold"
-        >
-          {title}
-        </span>
-      </div>
-      <div className="flex flex-col min-w-0" style={{ gap: '6px' }}>
-        {items.map((itemKey, index) => (
-          <div key={index} className="flex items-start" style={{ minHeight: '28px' }}>
-            <span
-              className="font-[ChulaCharasNew] text-[#000000] break-words text-base sm:text-lg lg:text-[20px] font-normal"
-            >
-              {isRaw ? itemKey : t(itemKey)}
-            </span>
-          </div>
-        ))}
       </div>
     </div>
   );

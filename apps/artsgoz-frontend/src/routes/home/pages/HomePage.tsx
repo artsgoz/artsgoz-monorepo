@@ -51,90 +51,88 @@ export function HomePage() {
         <NoiseOverlay />
       </div>
 
-      {/* Section 2: บริการนิสิต — Left: title+description, Right: 3×2 QuickAccess grid */}
-      <div 
+      {/* Section 2: Calendar & Agenda (Left) + Quick Access / บริการนิสิต (Right) — Figma 4477:8947 */}
+      <div
         id="student-services-section"
-        className="w-full bg-white mt-4 sm:mt-8 lg:mt-16 py-10 sm:py-16 md:py-24 lg:py-32 scroll-mt-[85px] lg:scroll-mt-[105px] relative overflow-hidden"
+        className="w-full bg-white mt-4 sm:mt-8 lg:mt-12 py-10 sm:py-16 md:py-20 lg:py-24 scroll-mt-[85px] lg:scroll-mt-[105px] relative overflow-hidden"
       >
-        <div className="max-w-[1282px] mx-auto px-4 lg:px-6 w-full flex flex-col gap-8 relative z-10">
-          <div className="w-full flex flex-col lg:flex-row items-start gap-12 lg:gap-24">
-            {/* Left: Section title + description */}
-            <div className="w-full lg:w-[320px] shrink-0 flex flex-col justify-start lg:pt-4">
-              <h2 className="font-serif text-[40px] lg:text-[48px] font-bold leading-[1.2] text-[#404041] mb-4">
-                {t('home.student_services_title')}
-              </h2>
-              <p className="font-serif text-[16px] leading-[24px] text-[#6D6D6D]">
-                {t('home.student_services_desc')}
-              </p>
+        <div className="max-w-[1282px] mx-auto px-4 lg:px-6 w-full relative z-10">
+          <div className="w-full flex flex-col lg:flex-row items-start gap-10 lg:gap-12">
+            {/* Left Column: Stacked iOS Agenda Focus + Monthly Calendar */}
+            <div className="w-full lg:w-[440px] xl:w-[460px] shrink-0">
+              <AgendaWidgets layout="stacked" hideHeader />
             </div>
-            {/* Right: Quick Access cards grid */}
-            <div className="flex-1 min-w-0">
-              <QuickAccessSection 
-                hideHeading 
-                showActionButtons={false} 
+
+            {/* Right Column: Quick Access / บริการนิสิต */}
+            <div className="flex-1 min-w-0 w-full flex flex-col gap-8">
+              <div className="flex flex-col justify-start">
+                <h2 className="font-serif text-[40px] lg:text-[48px] font-bold leading-[1.2] text-[#404041] mb-3">
+                  {t('home.student_services_title')}
+                </h2>
+                <p className="font-serif text-[16px] leading-[24px] text-[#6D6D6D]">
+                  {t('home.student_services_desc')}
+                </p>
+              </div>
+
+              <QuickAccessSection
+                hideHeading
+                showActionButtons={false}
                 menus={menus}
                 isManageMode={isManageMode}
                 onDeleteMenu={deleteMenu}
               />
+
+              {/* Action buttons under Quick Access */}
+              <div className="flex flex-row justify-end items-center gap-4 mt-2 w-full border-t border-gray-100 pt-6">
+                {isManageMode ? (
+                  <Button
+                    onClick={() => setIsManageMode(false)}
+                    className="flex items-center gap-2 bg-[#de5d8f] hover:bg-[#ca5582] text-white border-none active:scale-95 transition-all"
+                  >
+                    {t('home.done')}
+                  </Button>
+                ) : (
+                  <Button
+                    onClick={() => setIsManageMode(true)}
+                    variant="outline"
+                    className="flex items-center gap-2"
+                  >
+                    <Settings size={16} />
+                    {t('home.manage_menu')}
+                  </Button>
+                )}
+                <Button
+                  onClick={() => setIsAddModalOpen(true)}
+                  variant="outline"
+                  className="flex items-center gap-2"
+                >
+                  <Plus size={16} />
+                  {t('home.add_shortcut')}
+                </Button>
+              </div>
             </div>
           </div>
-          {/* Action buttons spanning full width under both columns */}
-          <div className="flex flex-row justify-end items-center gap-4 mt-4 w-full border-t border-gray-100 pt-6">
-            {isManageMode ? (
-              <Button 
-                onClick={() => setIsManageMode(false)}
-                className="flex items-center gap-2 bg-[#de5d8f] hover:bg-[#ca5582] text-white border-none active:scale-95 transition-all"
-              >
-                {t('home.done')}
-              </Button>
-            ) : (
-              <Button 
-                onClick={() => setIsManageMode(true)}
-                variant="outline"
-                className="flex items-center gap-2 hover:bg-gray-50 active:scale-95 transition-all"
-              >
-                <Settings size={16} />
-                {t('home.manage_menu')}
-              </Button>
-            )}
-            <Button 
-              onClick={() => setIsAddModalOpen(true)}
-              variant="outline"
-              className="flex items-center gap-2 hover:bg-gray-50 active:scale-95 transition-all"
-            >
-              <Plus size={16} />
-              {t('home.add_shortcut')}
-            </Button>
-          </div>
         </div>
         <NoiseOverlay />
       </div>
 
-      {/* Section 3: ปฏิทินกิจกรรมและกำหนดการ */}
-      <div className="w-full bg-white py-10 sm:py-16 md:py-24 lg:py-32 relative overflow-hidden">
-        <div className="max-w-[1282px] mx-auto px-4 lg:px-6 w-full relative z-10">
-          <AgendaWidgets />
-        </div>
-        <NoiseOverlay />
-      </div>
-
-      {/* Section 4: Articles (White Band) */}
-      <div className="w-full bg-white py-10 sm:py-16 md:py-24 lg:py-32 relative overflow-hidden">
+      {/* Section 3: Articles (บทความจากชมรมสาราณียกร) */}
+      <div className="w-full bg-white py-10 sm:py-16 md:py-20 lg:py-24 relative overflow-hidden">
         <div className="max-w-[1282px] mx-auto px-4 lg:px-6 w-full relative z-10">
           <ArticlesSection />
         </div>
         <NoiseOverlay />
       </div>
 
-      {/* Section 5: Clubs */}
-      <div className="w-full bg-white py-10 sm:py-16 md:py-24 lg:py-32 relative overflow-hidden">
+      {/* Section 4: Clubs (ชมรมในคณะอักษรศาสตร์) */}
+      <div className="w-full bg-white py-10 sm:py-16 md:py-20 lg:py-24 relative overflow-hidden">
         <div className="max-w-[1282px] mx-auto px-4 lg:px-6 w-full relative z-10">
           <ClubsSection />
         </div>
         <NoiseOverlay />
       </div>
 
-      {/* Section 6: Footer */}
+      {/* Section 5: Footer */}
       <div className="w-full">
         <Footer />
       </div>

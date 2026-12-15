@@ -8,7 +8,7 @@ import {
   X, Compass,
 } from 'lucide-react';
 import { LucideIcon } from 'lucide-react';
-import { SectionHeading, Button } from '@artsgoz/design-system';
+import { SectionHeading, Button, SearchInput } from '@artsgoz/design-system';
 import { FeatureCard } from '../../../features/quick-access/index.js';
 import { PATHS } from '../../paths';
 import { Footer } from '../../../components/Footer/index.js';
@@ -293,21 +293,13 @@ export default function StudentServicesPage() {
           <SectionHeading title={translateKey('title')} description={translateKey('desc')} />
 
           <div className="mt-8 pb-8 w-full">
-            <div className="relative max-w-full">
-              <Search size={18} className="absolute left-4 top-1/2 -translate-y-1/2 text-[#DE5D8F] pointer-events-none" />
-              <input
-                type="text"
-                placeholder={translateKey('search_placeholder')}
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                className="w-full pl-12 pr-10 py-3 rounded-full border border-[#8B8B8C] bg-white text-[16px] font-[ChulaCharasNew] text-[#DE5D8F] placeholder:text-[#DE5D8F] focus:outline-none focus:ring-2 focus:ring-[#DE5D8F]/30 transition-all"
-              />
-              {searchQuery && (
-                <button onClick={() => setSearchQuery('')} className="absolute right-4 top-1/2 -translate-y-1/2 text-[#8B8B8C] hover:text-[#DE5D8F] cursor-pointer transition-colors border-none bg-transparent">
-                  <X size={16} />
-                </button>
-              )}
-            </div>
+            <SearchInput
+              size="lg"
+              placeholder={translateKey('search_placeholder')}
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              onClear={() => setSearchQuery('')}
+            />
           </div>
 
           <div className="flex flex-col lg:flex-row gap-10 mt-10 flex-1">
@@ -376,7 +368,7 @@ export default function StudentServicesPage() {
                 {searchQuery ? (
                   <div>
                     <div className="flex items-baseline justify-between pb-3 mb-6">
-                      <h3 className="text-[26px] font-bold text-gray-900 font-serif leading-none break-words">
+                      <h3 className="text-[26px] font-bold text-gray-900 font-serif leading-normal break-words">
                         {translateKey('search_results_for')}{searchQuery}"
                       </h3>
                       <span className="text-[13px] font-semibold text-gray-400 font-serif tracking-wide shrink-0">
@@ -403,7 +395,7 @@ export default function StudentServicesPage() {
                         <p className="text-gray-500 text-[16px] font-[ChulaCharasNew] break-words">{translateKey('no_results')}</p>
                         <button
                           onClick={() => setSearchQuery('')}
-                          className="mt-4 px-4 py-2 text-[14px] font-bold text-[#DE5D8F] border border-[#DE5D8F] rounded-lg hover:bg-[#DE5D8F]/10 transition-colors font-[ChulaCharasNew] cursor-pointer bg-transparent"
+                          className="mt-4 px-4 py-2 text-[14px] font-bold text-[#DE5D8F] border border-[#DE5D8F] rounded-lg hover:bg-[#F5F5F6] transition-colors font-[ChulaCharasNew] cursor-pointer bg-transparent"
                         >
                           {translateKey('clear_search')}
                         </button>
@@ -425,7 +417,7 @@ export default function StudentServicesPage() {
                         className="w-full scroll-mt-28"
                       >
                         <div className="flex items-baseline justify-between pb-3 mb-6 select-none flex-wrap gap-2">
-                          <h3 className="text-[26px] font-bold text-gray-900 font-serif leading-none truncate max-w-full">
+                          <h3 className="text-[26px] font-bold text-gray-900 font-serif leading-normal py-0.5 truncate max-w-full">
                             {translateKey(group.titleKey)}
                           </h3>
                           <span className="text-[13px] font-semibold text-gray-400 font-serif tracking-wide break-words max-w-full">

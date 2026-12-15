@@ -7,13 +7,45 @@ import {
   Trash2,
   ExternalLink,
   Plus,
-  ChevronLeft,
-  ChevronRight,
   AlertTriangle,
 } from 'lucide-react';
+import { Pagination } from '@artsgoz/design-system';
 import { AksornsaraLayout } from './AksornsaraLayout';
 import { articlesService, BackofficeArticle } from './services/articlesService';
+import { getPublicArticleUrl } from './services/apiClient';
 import articleThumbFallback from '../../assets/article_thumb.png';
+
+const toBuddhistYear = (yearStr?: string | number): string => {
+  if (!yearStr) return '';
+  const str = String(yearStr).trim();
+  let candidate = str;
+  if (str.includes('/')) {
+    const parts = str.split('/');
+    candidate = parts[parts.length - 1];
+  }
+  const match = candidate.match(/\d+/);
+  if (!match) return '';
+  const num = parseInt(match[0], 10);
+  if (isNaN(num)) return '';
+  if (num >= 2500) return String(num);
+  if (num >= 2000 && num < 2100) return String(num + 543);
+  if (num < 100) {
+    return num > 40 ? String(2500 + num) : String(2000 + num + 543);
+  }
+  return String(num);
+};
+
+const formatYearTag = (year?: string | number, fallbackDate?: string): string => {
+  if (year) {
+    const be = toBuddhistYear(year);
+    if (be) return `ปี ${be}`;
+  }
+  if (fallbackDate) {
+    const be = toBuddhistYear(fallbackDate);
+    if (be) return `ปี ${be}`;
+  }
+  return 'ปี 2569';
+};
 
 export function ArticlesPage() {
   const navigate = useNavigate();
@@ -43,38 +75,58 @@ export function ArticlesPage() {
     null,
   );
 
-  // Load articles from articlesService
+  // Load articles from real backend via articlesService
   const [articlesList, setArticlesList] = useState<BackofficeArticle[]>(() =>
     articlesService.getAll(),
   );
+  const [isLoading, setIsLoading] = useState<boolean>(() =>
+    articlesService.isLoading(),
+  );
+  const [loadError, setLoadError] = useState<string | null>(() =>
+    articlesService.getError(),
+  );
 
   useEffect(() => {
-    articlesService.syncWithApi();
+    void articlesService.syncWithApi();
     return articlesService.subscribe(() => {
       setArticlesList(articlesService.getAll());
+      setIsLoading(articlesService.isLoading());
+      setLoadError(articlesService.getError());
     });
   }, []);
 
   const categories = useMemo(() => {
-    const set = new Set(articlesList.map((a) => a.category).filter(Boolean));
-    return ['ทั้งหมด', ...Array.from(set)];
-  }, [articlesList]);
+    return [
+      'ทั้งหมด',
+      'ปี 2569',
+      'ปี 2568',
+      'ปี 2567',
+      'ปี 2566',
+      'ปี 2565',
+      'ปี 2564',
+    ];
+  }, []);
 
   // Filtered & Sorted Articles
   const filtered = useMemo(() => {
     return articlesList
       .filter((item) => {
+        const itemYearTag = formatYearTag(item.year, item.date || item.publishedAt);
+        const matchCategory =
+          categoryFilter === 'ทั้งหมด' ||
+          itemYearTag === categoryFilter ||
+          item.category === categoryFilter ||
+          toBuddhistYear(item.year) === toBuddhistYear(categoryFilter);
+
         const matchSearch =
           !search ||
           item.title.toLowerCase().includes(search.toLowerCase()) ||
           item.author.toLowerCase().includes(search.toLowerCase()) ||
-          item.category.toLowerCase().includes(search.toLowerCase());
+          item.category.toLowerCase().includes(search.toLowerCase()) ||
+          itemYearTag.toLowerCase().includes(search.toLowerCase());
 
         const matchStatus =
           statusFilter === 'ทั้งหมด' || item.status === statusFilter;
-
-        const matchCategory =
-          categoryFilter === 'ทั้งหมด' || item.category === categoryFilter;
 
         return matchSearch && matchStatus && matchCategory;
       })
@@ -138,22 +190,8 @@ export function ArticlesPage() {
   };
 
   const getArticleViewUrl = (item: BackofficeArticle) => {
-    const slugOrId = item.slug || item.id;
     if (item.url && item.url.startsWith('http')) return item.url;
-    const envUrl = (import.meta as any).env?.VITE_FRONTEND_URL;
-    if (envUrl) {
-      return `${envUrl.replace(/\/$/, '')}/articles/${slugOrId}`;
-    }
-    if (typeof window !== 'undefined') {
-      if (window.location.hostname.includes('backoffice')) {
-        const feHost = window.location.hostname.replace(
-          'backoffice',
-          'aksornsara',
-        );
-        return `${window.location.protocol}//${feHost}/articles/${slugOrId}`;
-      }
-    }
-    return `http://localhost:4200/articles/${slugOrId}`;
+    return getPublicArticleUrl(item.slug || item.id);
   };
 
   return (
@@ -462,7 +500,15 @@ export function ArticlesPage() {
                 </tr>
               </thead>
               <tbody>
-                {paginatedArticles.length > 0 ? (
+                {isLoading ? (
+                  Array.from({ length: 5 }).map((_, idx) => (
+                    <tr key={`sk-${idx}`} className="animate-pulse">
+                      <td colSpan={7} className="py-4 px-6">
+                        <div className="h-5 bg-gray-100 rounded w-full" />
+                      </td>
+                    </tr>
+                  ))
+                ) : paginatedArticles.length > 0 ? (
                   paginatedArticles.map((item, idx) => (
                     <tr
                       key={item.id}
@@ -510,7 +556,7 @@ export function ArticlesPage() {
                             fontFamily: "'Inter', 'Noto Sans Thai', sans-serif",
                           }}
                         >
-                          {item.category?.replace(/^ปี\s*/, '')}
+                          {formatYearTag(item.year, item.date || item.publishedAt)}
                         </span>
                       </td>
 
@@ -580,13 +626,31 @@ export function ArticlesPage() {
                       </td>
                     </tr>
                   ))
+                ) : loadError ? (
+                  <tr>
+                    <td colSpan={7} className="py-14 px-6 text-center font-serif">
+                      <p className="text-[#404041] font-bold text-[17px] m-0">
+                        ไม่สามารถโหลดข้อมูลบทความจากระบบได้ในขณะนี้
+                      </p>
+                      <p className="text-[#6D6D6D] text-[14px] mt-1 mb-4">
+                        กรุณาตรวจสอบการเชื่อมต่อ Backend แล้วลองใหม่อีกครั้ง
+                      </p>
+                      <button
+                        type="button"
+                        onClick={() => void articlesService.syncWithApi(true)}
+                        className="px-5 py-2 rounded-full bg-[#E992B4] hover:bg-[#DE5D8F] text-white font-bold text-[14px] border-none cursor-pointer transition-colors shadow-xs"
+                      >
+                        ลองใหม่อีกครั้ง
+                      </button>
+                    </td>
+                  </tr>
                 ) : (
                   <tr>
                     <td
                       colSpan={7}
-                      className="py-12 text-center text-gray-400 font-serif text-[16px]"
+                      className="py-12 text-center text-[#6D6D6D] font-serif text-[16px]"
                     >
-                      ไม่พบบทความที่ค้นหา
+                      ไม่พบบทความ
                     </td>
                   </tr>
                 )}
@@ -603,49 +667,12 @@ export function ArticlesPage() {
           </span>
 
           {totalPages > 1 && (
-            <div className="flex items-center gap-1.5">
-              <button
-                type="button"
-                onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
-                disabled={currentPage === 1}
-                className="w-8 h-8 rounded-[6px] border border-[#DFDFE0] flex items-center justify-center text-gray-600 hover:bg-gray-50 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer bg-white"
-              >
-                <ChevronLeft size={16} />
-              </button>
-
-              {Array.from({ length: Math.min(5, totalPages) }, (_, i) => {
-                let p = i + 1;
-                if (totalPages > 5 && currentPage > 3) {
-                  p = currentPage - 2 + i;
-                  if (p > totalPages) p = totalPages - 4 + i;
-                }
-                return (
-                  <button
-                    key={p}
-                    type="button"
-                    onClick={() => setCurrentPage(p)}
-                    className={`w-8 h-8 rounded-[6px] font-serif font-bold text-[13px] border cursor-pointer transition-colors ${
-                      currentPage === p
-                        ? 'bg-[#E992B4] text-white border-[#E992B4]'
-                        : 'bg-white text-gray-700 border-[#DFDFE0] hover:bg-gray-50'
-                    }`}
-                  >
-                    {p}
-                  </button>
-                );
-              })}
-
-              <button
-                type="button"
-                onClick={() =>
-                  setCurrentPage((p) => Math.min(totalPages, p + 1))
-                }
-                disabled={currentPage === totalPages}
-                className="w-8 h-8 rounded-[6px] border border-[#DFDFE0] flex items-center justify-center text-gray-600 hover:bg-gray-50 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer bg-white"
-              >
-                <ChevronRight size={16} />
-              </button>
-            </div>
+            <Pagination
+              currentPage={currentPage}
+              totalPages={totalPages}
+              onPageChange={setCurrentPage}
+              className="w-auto mt-0"
+            />
           )}
         </div>
       </div>

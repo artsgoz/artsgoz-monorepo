@@ -173,39 +173,30 @@
   },
   "professors": {
     "title": "Faculty & Professors Directory",
-    "search_placeholder": "Search professor by name, department...",
+    "total_unit": "faculty members",
+    "search_placeholder": "Search by Thai/English name, code, or department...",
     "search_btn": "Search",
-    "filter_btn": "Filter Department",
+    "filter_btn": "Filter & Sort",
+    "filter_button_label": "Filter",
+    "filter_popover_title": "Filter & Sort",
+    "search_department_placeholder": "Search department...",
+    "sort_label": "Sort by",
+    "reset_filters": "Reset filters",
+    "sort": {
+      "default": "Default",
+      "name_asc": "Name A–Z",
+      "name_desc": "Name Z–A",
+      "department_asc": "By Department"
+    },
     "department_label": "Department",
-    "status_label": "Status",
+    "name_th_label": "Full Name (Thai)",
+    "name_en_label": "Full Name (English)",
     "no_results": "No professors found",
     "back": "Back to list",
-    "abbreviation_label": "Abbreviation",
+    "abbreviation_label": "Instructor Code",
     "department_agency_label": "Department / Affiliation",
-    "location_label": "Office Location",
-    "achievements_label": "Research & Achievements",
-    "qualifications_label": "Education & Qualifications",
-    "courses_label": "Taught Courses",
     "departments": {
-      "all": "All Departments",
-      "library_science": "Department of Library Science",
-      "thai": "Department of Thai",
-      "english": "Department of English",
-      "history": "Department of History",
-      "philosophy": "Department of Philosophy",
-      "french": "Department of French",
-      "drama": "Department of Dramatic Arts",
-      "geography": "Department of Geography",
-      "german": "Department of German",
-      "spanish": "Department of Spanish",
-      "psychology": "Department of Psychology",
-      "chinese": "Department of Chinese"
-    },
-    "status": {
-      "all": "All Statuses",
-      "government_officer": "Civil Servant",
-      "university_employee": "University Employee",
-      "temporary_employee": "Temporary Employee"
+      "all": "All Departments"
     }
   }
 }

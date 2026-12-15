@@ -14,11 +14,18 @@ import { AdminDashboardPage } from '../features/goz-admin/AdminDashboardPage';
 import { AdminAuditLogPage } from '../features/goz-admin/AdminAuditLogPage';
 import { AdminReviewsPage } from '../features/goz-admin/AdminReviewsPage';
 import { AdminUsersPage } from '../features/goz-admin/AdminUsersPage';
+import { AdminInternshipsPage } from '../features/goz-admin/AdminInternshipsPage';
+import { AdminCalendarPage } from '../features/goz-admin/AdminCalendarPage';
+import { AdminBannersPage } from '../features/goz-admin/AdminBannersPage';
+import { AdminProfessorsPage } from '../features/goz-admin/AdminProfessorsPage';
+import { AdminFormsCurriculumPage } from '../features/goz-admin/AdminFormsCurriculumPage';
+import { AdminClubsPage } from '../features/goz-admin/AdminClubsPage';
+import { AdminAboutReportsPage } from '../features/goz-admin/AdminAboutReportsPage';
 
 const router = createBrowserRouter([
   {
     path: PATHS.ROOT,
-    element: <Navigate to={PATHS.AKSORNSARA} replace />,
+    element: <Navigate to={PATHS.ADMIN.ROOT} replace />,
   },
   {
     path: PATHS.DASHBOARD.ROOT,
@@ -43,6 +50,34 @@ const router = createBrowserRouter([
   {
     path: PATHS.ADMIN.USERS,
     element: <AdminUsersPage />,
+  },
+  {
+    path: PATHS.ADMIN.INTERNSHIPS,
+    element: <AdminInternshipsPage />,
+  },
+  {
+    path: PATHS.ADMIN.CALENDAR,
+    element: <AdminCalendarPage />,
+  },
+  {
+    path: PATHS.ADMIN.BANNERS,
+    element: <AdminBannersPage />,
+  },
+  {
+    path: PATHS.ADMIN.PROFESSORS,
+    element: <AdminProfessorsPage />,
+  },
+  {
+    path: PATHS.ADMIN.FORMS_CURRICULUM,
+    element: <AdminFormsCurriculumPage />,
+  },
+  {
+    path: PATHS.ADMIN.CLUBS,
+    element: <AdminClubsPage />,
+  },
+  {
+    path: PATHS.ADMIN.ABOUT_REPORTS,
+    element: <AdminAboutReportsPage />,
   },
   {
     path: PATHS.YELLOW_CARD_BACKOFFICE,
@@ -84,13 +119,13 @@ const router = createBrowserRouter([
     path: PATHS.AKSORNSARA_SETTINGS,
     element: <AccountSettingsPage />,
   },
-  // Legacy /saraniyakorn route aliases redirecting to /aksornsara
+  // Legacy /saraneeyakorn route aliases redirecting to /aksornsara
   {
-    path: '/saraniyakorn',
+    path: '/saraneeyakorn',
     element: <Navigate to={PATHS.AKSORNSARA} replace />,
   },
   {
-    path: '/saraniyakorn/*',
+    path: '/saraneeyakorn/*',
     element: <Navigate to={PATHS.AKSORNSARA} replace />,
   },
 ]);
