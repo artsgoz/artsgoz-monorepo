@@ -1,5 +1,7 @@
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useEffect } from 'react';
+import { useSearchParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
+import { professorApi, type ProfessorItem } from '../../../api/index.js';
 import type { Professor } from '../types.js';
 import {
   MOCK_PROFESSORS,
@@ -13,16 +15,123 @@ import { ProfessorSearchBar } from './ProfessorSearchBar.js';
 import { FilterDropdown } from './FilterDropdown.js';
 import { ProfessorPagination } from './ProfessorPagination.js';
 
+const ALL_DEPT = 'professors.departments.all';
+const ALL_STATUS = 'professors.status.all';
+
+function mapApiProfessor(item: ProfessorItem): Professor {
+  return {
+    id: item.id,
+    nameKey: item.name,
+    email: item.email,
+    abbreviationKey: item.abbreviation || '-',
+    departmentKey: item.department_name || item.department_code || '-',
+    statusKey: item.status || '-',
+    locationKey: item.location || '-',
+    achievementsKeys: item.achievements ?? [],
+    qualificationsKeys: item.qualifications ?? [],
+    coursesKeys: item.courses ?? [],
+    isRaw: true,
+  };
+}
+
 export function ProfessorsSection() {
   const { t } = useTranslation('student_services');
-  const [searchQuery, setSearchQuery] = useState('');
-  const [selectedProfessor, setSelectedProfessor] = useState<Professor | null>(null);
-  const [currentPage, setCurrentPage] = useState(1);
-  const [departmentFilter, setDepartmentFilter] = useState('professors.departments.all');
-  const [statusFilter, setStatusFilter] = useState('professors.status.all');
+  const [searchParams, setSearchParams] = useSearchParams();
+  const [selectedProfessor, setSelectedProfessor] = useState<Professor | null>(
+    null,
+  );
+  const [apiProfessors, setApiProfessors] = useState<Professor[] | null>(null);
+  const [apiTotalPages, setApiTotalPages] = useState<number>(1);
+  const [departmentOptions, setDepartmentOptions] =
+    useState<string[]>(DEPARTMENT_OPTIONS);
+  const [statusOptions, setStatusOptions] = useState<string[]>(STATUS_OPTIONS);
+  const [loadedKey, setLoadedKey] = useState<string | null>(null);
 
-  // Filter professors based on search and filters
-  const filteredProfessors = useMemo(() => {
+  const searchQuery = searchParams.get('q') ?? '';
+  const departmentFilter = searchParams.get('department') ?? ALL_DEPT;
+  const statusFilter = searchParams.get('status') ?? ALL_STATUS;
+  const currentPage = Math.max(
+    1,
+    Number.parseInt(searchParams.get('page') ?? '1', 10) || 1,
+  );
+  const requestKey = `${searchQuery}|${departmentFilter}|${statusFilter}|${currentPage}`;
+  const loading = loadedKey !== requestKey;
+
+  const updateParam = (updates: Record<string, string | null>) => {
+    setSearchParams(
+      (prev) => {
+        const next = new URLSearchParams(prev);
+        for (const [k, v] of Object.entries(updates)) {
+          if (v === null || v === '' || v === ALL_DEPT || v === ALL_STATUS) {
+            next.delete(k);
+          } else {
+            next.set(k, v);
+          }
+        }
+        return next;
+      },
+      { replace: true },
+    );
+  };
+
+  // Load filter dropdown options from backend (fallback to static mock options if offline)
+  useEffect(() => {
+    let active = true;
+    void professorApi
+      .getProfessorFilters()
+      .then((res) => {
+        if (!active || !res.data) return;
+        if (res.data.departments.length > 0) {
+          setDepartmentOptions([
+            ALL_DEPT,
+            ...res.data.departments.map((d) => d.name),
+          ]);
+        }
+        if (res.data.statuses.length > 0) {
+          setStatusOptions([ALL_STATUS, ...res.data.statuses]);
+        }
+      })
+      .catch(() => {
+        // Fallback silently to default static options when backend is unreachable
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  // Load professors from backend API with search, filters, and pagination
+  useEffect(() => {
+    let active = true;
+    void professorApi
+      .getProfessors({
+        q: searchQuery || undefined,
+        department:
+          departmentFilter !== ALL_DEPT ? departmentFilter : undefined,
+        status: statusFilter !== ALL_STATUS ? statusFilter : undefined,
+        page: currentPage,
+        limit: PROFESSORS_PER_PAGE,
+      })
+      .then((res) => {
+        if (!active) return;
+        if (Array.isArray(res.data)) {
+          setApiProfessors(res.data.map(mapApiProfessor));
+          setApiTotalPages(res.meta?.total_pages ?? 1);
+        }
+      })
+      .catch(() => {
+        if (!active) return;
+        setApiProfessors(null);
+      })
+      .finally(() => {
+        if (active) setLoadedKey(requestKey);
+      });
+    return () => {
+      active = false;
+    };
+  }, [searchQuery, departmentFilter, statusFilter, currentPage, requestKey]);
+
+  // Fallback client-side filtering when backend is offline
+  const mockFiltered = useMemo(() => {
     return MOCK_PROFESSORS.filter((prof) => {
       const name = t(prof.nameKey).toLowerCase();
       const email = prof.email.toLowerCase();
@@ -36,29 +145,37 @@ export function ProfessorsSection() {
         department.includes(query);
 
       const matchesDept =
-        departmentFilter === 'professors.departments.all' || prof.departmentKey === departmentFilter;
+        departmentFilter === ALL_DEPT ||
+        prof.departmentKey === departmentFilter;
 
       const matchesStatus =
-        statusFilter === 'professors.status.all' || prof.statusKey === statusFilter;
+        statusFilter === ALL_STATUS || prof.statusKey === statusFilter;
 
       return matchesSearch && matchesDept && matchesStatus;
     });
   }, [searchQuery, departmentFilter, statusFilter, t]);
 
-  const totalPages = Math.max(1, Math.ceil(filteredProfessors.length / PROFESSORS_PER_PAGE));
+  const usingApi = apiProfessors !== null;
+  const totalPages = usingApi
+    ? apiTotalPages
+    : Math.max(1, Math.ceil(mockFiltered.length / PROFESSORS_PER_PAGE));
 
   const paginatedProfessors = useMemo(() => {
+    if (usingApi) return apiProfessors;
     const start = (currentPage - 1) * PROFESSORS_PER_PAGE;
-    return filteredProfessors.slice(start, start + PROFESSORS_PER_PAGE);
-  }, [filteredProfessors, currentPage]);
+    return mockFiltered.slice(start, start + PROFESSORS_PER_PAGE);
+  }, [usingApi, apiProfessors, mockFiltered, currentPage]);
+
+  const resolveFilterLabel = (val: string) =>
+    val.startsWith('professors.') ? t(val) : val;
 
   const handleSearch = () => {
-    setCurrentPage(1);
+    updateParam({ page: '1' });
     setSelectedProfessor(null);
   };
 
   const handlePageChange = (page: number) => {
-    setCurrentPage(page);
+    updateParam({ page: String(page) });
     setSelectedProfessor(null);
   };
 
@@ -83,7 +200,9 @@ export function ProfessorsSection() {
         {t('professors.title')}
       </h1>
 
-      <div className={`flex gap-0 ${isDetailOpen ? 'items-start flex-col lg:flex-row' : 'flex-col'}`}>
+      <div
+        className={`flex gap-0 ${isDetailOpen ? 'items-start flex-col lg:flex-row' : 'flex-col'}`}
+      >
         {/* LEFT COLUMN — search + filters + list + pagination */}
         <div
           className={`flex flex-col min-w-0 ${isDetailOpen ? 'w-full lg:w-[434px] shrink-0' : 'w-full'}`}
@@ -93,7 +212,7 @@ export function ProfessorsSection() {
         >
           <ProfessorSearchBar
             value={searchQuery}
-            onChange={setSearchQuery}
+            onChange={(val) => updateParam({ q: val, page: '1' })}
             onSearch={handleSearch}
             mode={isDetailOpen ? 'compact' : 'full'}
           />
@@ -103,26 +222,30 @@ export function ProfessorsSection() {
           >
             <FilterDropdown
               label={t('professors.department_label')}
-              options={DEPARTMENT_OPTIONS}
+              options={departmentOptions}
               value={departmentFilter}
-              onChange={(v) => { setDepartmentFilter(v); setCurrentPage(1); }}
+              onChange={(v) => updateParam({ department: v, page: '1' })}
             />
             <FilterDropdown
               label={t('professors.status_label')}
-              options={STATUS_OPTIONS}
+              options={statusOptions}
               value={statusFilter}
-              onChange={(v) => { setStatusFilter(v); setCurrentPage(1); }}
+              onChange={(v) => updateParam({ status: v, page: '1' })}
             />
           </div>
 
-          {(departmentFilter !== 'professors.departments.all' || statusFilter !== 'professors.status.all') && (
-            <div className={`flex items-center gap-2 mt-2 flex-wrap ${isDetailOpen ? 'justify-start' : 'justify-end'}`}>
-              {departmentFilter !== 'professors.departments.all' && (
+          {(departmentFilter !== ALL_DEPT || statusFilter !== ALL_STATUS) && (
+            <div
+              className={`flex items-center gap-2 mt-2 flex-wrap ${isDetailOpen ? 'justify-start' : 'justify-end'}`}
+            >
+              {departmentFilter !== ALL_DEPT && (
                 <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[13px] font-bold bg-[#FCF0F4] text-[#DE5D8F] border border-[#F5CDDC]">
-                  {t(departmentFilter)}
+                  {resolveFilterLabel(departmentFilter)}
                   <button
                     type="button"
-                    onClick={() => { setDepartmentFilter('professors.departments.all'); setCurrentPage(1); }}
+                    onClick={() =>
+                      updateParam({ department: null, page: '1' })
+                    }
                     className="hover:opacity-75 cursor-pointer border-none bg-transparent text-[#DE5D8F] font-bold text-sm leading-none p-0 ml-0.5"
                     aria-label="Remove department filter"
                   >
@@ -130,12 +253,12 @@ export function ProfessorsSection() {
                   </button>
                 </span>
               )}
-              {statusFilter !== 'professors.status.all' && (
+              {statusFilter !== ALL_STATUS && (
                 <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[13px] font-bold bg-[#FCF0F4] text-[#DE5D8F] border border-[#F5CDDC]">
-                  {t(statusFilter)}
+                  {resolveFilterLabel(statusFilter)}
                   <button
                     type="button"
-                    onClick={() => { setStatusFilter('professors.status.all'); setCurrentPage(1); }}
+                    onClick={() => updateParam({ status: null, page: '1' })}
                     className="hover:opacity-75 cursor-pointer border-none bg-transparent text-[#DE5D8F] font-bold text-sm leading-none p-0 ml-0.5"
                     aria-label="Remove status filter"
                   >
@@ -145,11 +268,9 @@ export function ProfessorsSection() {
               )}
               <button
                 type="button"
-                onClick={() => {
-                  setDepartmentFilter('professors.departments.all');
-                  setStatusFilter('professors.status.all');
-                  setCurrentPage(1);
-                }}
+                onClick={() =>
+                  updateParam({ department: null, status: null, page: '1' })
+                }
                 className="text-[12px] text-[#6D6D6D] hover:text-[#DE5D8F] underline cursor-pointer border-none bg-transparent ml-1"
               >
                 {t('clear_search')}
@@ -165,16 +286,25 @@ export function ProfessorsSection() {
               maxWidth: '100%',
             }}
           >
-            {paginatedProfessors.map((professor) => (
-              <ProfessorCard
-                key={professor.id}
-                professor={professor}
-                isSelected={selectedProfessor?.id === professor.id}
-                onClick={handleSelectProfessor}
-              />
-            ))}
+            {loading && paginatedProfessors.length === 0 ? (
+              <div
+                className="flex items-center justify-center py-16 font-[ChulaCharasNew] text-[#6D6D6D] text-center w-full"
+                style={{ fontSize: '18px' }}
+              >
+                กำลังโหลดรายชื่ออาจารย์...
+              </div>
+            ) : (
+              paginatedProfessors.map((professor) => (
+                <ProfessorCard
+                  key={professor.id}
+                  professor={professor}
+                  isSelected={selectedProfessor?.id === professor.id}
+                  onClick={handleSelectProfessor}
+                />
+              ))
+            )}
 
-            {paginatedProfessors.length === 0 && (
+            {!loading && paginatedProfessors.length === 0 && (
               <div
                 className="flex items-center justify-center py-16 font-[ChulaCharasNew] text-[#6D6D6D] text-center w-full"
                 style={{ fontSize: '20px' }}
@@ -185,9 +315,7 @@ export function ProfessorsSection() {
           </div>
 
           {totalPages > 1 && (
-            <div
-              className="mt-8 flex justify-center w-full"
-            >
+            <div className="mt-8 flex justify-center w-full">
               <ProfessorPagination
                 currentPage={currentPage}
                 totalPages={totalPages}
@@ -199,11 +327,12 @@ export function ProfessorsSection() {
 
         {/* RIGHT COLUMN — detail panel (only visible in STATE 2) */}
         {isDetailOpen && (
-          <div
-            className="flex-1 ml-0 w-full lg:w-auto mt-6 lg:mt-[-74px] pl-0 lg:pl-[24px]"
-          >
+          <div className="flex-1 ml-0 w-full lg:w-auto mt-6 lg:mt-[-74px] pl-0 lg:pl-[24px]">
             {selectedProfessor && (
-              <ProfessorDetailPanel professor={selectedProfessor} onBack={handleBack} />
+              <ProfessorDetailPanel
+                professor={selectedProfessor}
+                onBack={handleBack}
+              />
             )}
           </div>
         )}

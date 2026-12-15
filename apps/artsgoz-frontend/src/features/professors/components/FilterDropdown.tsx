@@ -23,8 +23,11 @@ export function FilterDropdown({ label, options, value, onChange }: FilterDropdo
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, []);
 
+  const resolveOption = (opt: string) =>
+    opt.startsWith('professors.') ? t(opt) : opt;
+
   const isFiltered = Boolean(value && !value.endsWith('.all'));
-  const displayText = isFiltered ? t(value) : label;
+  const displayText = isFiltered ? resolveOption(value) : label;
 
   return (
     <div ref={containerRef} className="relative">
@@ -92,7 +95,7 @@ export function FilterDropdown({ label, options, value, onChange }: FilterDropdo
                 color: value === option ? '#DE5D8F' : '#000000',
               }}
             >
-              {t(option)}
+              {resolveOption(option)}
             </button>
           ))}
         </div>

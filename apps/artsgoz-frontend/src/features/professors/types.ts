@@ -10,6 +10,7 @@ export interface Professor {
   achievementsKeys: string[];
   qualificationsKeys: string[];
   coursesKeys: string[];
+  isRaw?: boolean;
 }
 
 export interface ProfessorsFilter {
