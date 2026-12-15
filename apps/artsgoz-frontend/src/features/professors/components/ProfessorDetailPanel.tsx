@@ -8,6 +8,7 @@ interface ProfessorDetailPanelProps {
 
 export function ProfessorDetailPanel({ professor, onBack }: ProfessorDetailPanelProps) {
   const { t } = useTranslation('student_services');
+  const resolveText = (val: string) => (professor.isRaw ? val : t(val));
 
   return (
     <div
@@ -55,28 +56,29 @@ export function ProfessorDetailPanel({ professor, onBack }: ProfessorDetailPanel
           <span
             className="font-[ChulaCharasNew] text-[#DE5D8F] break-words text-2xl sm:text-3xl lg:text-[32px] font-bold text-center sm:text-left max-w-full"
           >
-            {t(professor.nameKey)}
+            {resolveText(professor.nameKey)}
           </span>
         </div>
 
         {/* Info table rows */}
         <div className="flex flex-col mt-4 min-w-0" style={{ gap: '16px' }}>
-          <InfoRow label={t('professors.abbreviation_label')} value={t(professor.abbreviationKey)} />
-          <InfoRow label={t('professors.department_agency_label')} value={t(professor.departmentKey)} />
-          <InfoRow label={t('professors.location_label')} value={t(professor.locationKey)} />
+          <InfoRow label={t('professors.abbreviation_label')} value={resolveText(professor.abbreviationKey)} />
+          <InfoRow label={t('professors.department_agency_label')} value={resolveText(professor.departmentKey)} />
+          <InfoRow label={t('professors.location_label')} value={resolveText(professor.locationKey)} />
         </div>
 
         {/* Achievements section */}
         <InfoSection
           title={t('professors.achievements_label')}
           items={professor.achievementsKeys}
+          isRaw={professor.isRaw}
         />
 
         {/* Qualifications section */}
-        <InfoSection title={t('professors.qualifications_label')} items={professor.qualificationsKeys} />
+        <InfoSection title={t('professors.qualifications_label')} items={professor.qualificationsKeys} isRaw={professor.isRaw} />
 
         {/* Courses section */}
-        <InfoSection title={t('professors.courses_label')} items={professor.coursesKeys} />
+        <InfoSection title={t('professors.courses_label')} items={professor.coursesKeys} isRaw={professor.isRaw} />
       </div>
     </div>
   );
@@ -111,9 +113,10 @@ function InfoRow({ label, value }: InfoRowProps) {
 interface InfoSectionProps {
   title: string;
   items: string[];
+  isRaw?: boolean;
 }
 
-function InfoSection({ title, items }: InfoSectionProps) {
+function InfoSection({ title, items, isRaw = false }: InfoSectionProps) {
   const { t } = useTranslation('student_services');
 
   return (
@@ -131,7 +134,7 @@ function InfoSection({ title, items }: InfoSectionProps) {
             <span
               className="font-[ChulaCharasNew] text-[#000000] break-words text-base sm:text-lg lg:text-[20px] font-normal"
             >
-              {t(itemKey)}
+              {isRaw ? itemKey : t(itemKey)}
             </span>
           </div>
         ))}

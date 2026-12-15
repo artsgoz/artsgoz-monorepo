@@ -9,6 +9,7 @@ interface ProfessorCardProps {
 
 export function ProfessorCard({ professor, isSelected = false, onClick }: ProfessorCardProps) {
   const { t } = useTranslation('student_services');
+  const displayName = professor.isRaw ? professor.nameKey : t(professor.nameKey);
 
   return (
     <button
@@ -18,7 +19,9 @@ export function ProfessorCard({ professor, isSelected = false, onClick }: Profes
     >
       {/* Frame 6184 — 72px tall, white bg, rounded-lg, shadow */}
       <div
-        className="w-full bg-white rounded-lg flex items-center px-6 py-4 gap-4 shadow-[0_4px_4px_0_rgba(0,0,0,0.25)] min-w-0"
+        className={`w-full bg-white rounded-lg flex items-center px-6 py-4 gap-4 shadow-[0_4px_4px_0_rgba(0,0,0,0.25)] min-w-0 transition-all ${
+          isSelected ? 'ring-2 ring-[#DE5D8F]' : ''
+        }`}
         style={{ minHeight: '72px' }}
       >
         {/* Frame 6317 — full width row, space-between */}
@@ -38,7 +41,7 @@ export function ProfessorCard({ professor, isSelected = false, onClick }: Profes
                 className="font-[ChulaCharasNew] text-[#000000] leading-[1.5] truncate"
                 style={{ fontSize: '16px', fontWeight: 400 }}
               >
-                {t(professor.nameKey)}
+                {displayName}
               </span>
               {/* this is the description — 14px w400 #6D6D6D */}
               <span
