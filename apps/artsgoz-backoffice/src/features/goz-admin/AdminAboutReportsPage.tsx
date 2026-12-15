@@ -49,7 +49,8 @@ export function AdminAboutReportsPage() {
   const activeTab: 'about' | 'reports' | 'faq' =
     rawTab === 'reports' ? 'reports' : rawTab === 'faq' ? 'faq' : 'about';
 
-  const [loading, setLoading] = useState(true);
+  const [loadedTab, setLoadedTab] = useState<'about' | 'reports' | 'faq' | null>(null);
+  const loading = loadedTab !== activeTab;
   const [saving, setSaving] = useState(false);
   const [apiNotice, setApiNotice] = useState<string | null>(null);
   const [toast, setToast] = useState<string | null>(null);
@@ -79,8 +80,6 @@ export function AdminAboutReportsPage() {
 
   useEffect(() => {
     let active = true;
-    setLoading(true);
-    setApiNotice(null);
 
     const loadCurrent = async () => {
       try {
@@ -94,6 +93,7 @@ export function AdminAboutReportsPage() {
           const res = await gozAdminApi.listFaqs();
           if (active) setFaqs(Array.isArray(res?.data) ? res.data : []);
         }
+        if (active) setApiNotice(null);
       } catch (err) {
         if (active) {
           setApiNotice(
@@ -103,7 +103,7 @@ export function AdminAboutReportsPage() {
           );
         }
       } finally {
-        if (active) setLoading(false);
+        if (active) setLoadedTab(activeTab);
       }
     };
 

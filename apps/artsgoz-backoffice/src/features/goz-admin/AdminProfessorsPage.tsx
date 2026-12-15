@@ -127,11 +127,9 @@ export function AdminProfessorsPage({
 
   useEffect(() => {
     let active = true;
-    setLoading(true);
-    setApiNotice(null);
 
     Promise.allSettled([
-      gozAdminApi.listProfessors(500),
+      gozAdminApi.listProfessors(100),
       gozAdminApi.listDepartments(),
     ])
       .then(([profRes, deptRes]) => {
@@ -140,11 +138,12 @@ export function AdminProfessorsPage({
           setProfessors(
             Array.isArray(profRes.value?.data) ? profRes.value.data : [],
           );
+          setApiNotice(null);
         } else {
           setApiNotice(
             profRes.reason instanceof Error
               ? profRes.reason.message
-              : 'ไม่สามารถโหลดข้อมูลจาก GET /professors ได้',
+              : 'ไม่สามารถโหลดข้อมูลจาก GET /admin/professors ได้',
           );
         }
         if (deptRes.status === 'fulfilled') {
@@ -273,12 +272,31 @@ export function AdminProfessorsPage({
     if (!importPreview || importPreview.length === 0) return;
     setSaving(true);
     try {
+      const resolveDeptId = (deptName?: string): string | undefined => {
+        const needle = (deptName || '').trim().toLowerCase();
+        if (!needle) return departments[0]?.id;
+        const exact = departments.find(
+          (d) =>
+            d.name.toLowerCase() === needle || d.code.toLowerCase() === needle,
+        );
+        if (exact) return exact.id;
+        const partial = departments.find((d) =>
+          d.name.toLowerCase().includes(needle),
+        );
+        return partial?.id ?? departments[0]?.id;
+      };
+
       await Promise.all(
-        importPreview.map((row) => gozAdminApi.createProfessor(row)),
+        importPreview.map((row) =>
+          gozAdminApi.createProfessor({
+            ...row,
+            department_id: row.department_id || resolveDeptId(row.department_name),
+          }),
+        ),
       );
       showToast(`นำเข้าข้อมูลอาจารย์สำเร็จ (${importPreview.length} รายชื่อ)`);
       setImportPreview(null);
-      const list = await gozAdminApi.listProfessors(500);
+      const list = await gozAdminApi.listProfessors(100);
       setProfessors(Array.isArray(list?.data) ? list.data : []);
     } catch (err) {
       setApiNotice(

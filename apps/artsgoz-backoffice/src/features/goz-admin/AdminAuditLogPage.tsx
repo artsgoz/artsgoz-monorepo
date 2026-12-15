@@ -54,6 +54,7 @@ function normalizeStatus(raw?: string): AuditLogEntry['status'] {
 
 export function AdminAuditLogPage() {
   const [logs, setLogs] = useState<AuditLogEntry[]>([]);
+  const [fetchedAtMs, setFetchedAtMs] = useState<number>(() => Date.now());
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [exporting, setExporting] = useState(false);
@@ -77,8 +78,6 @@ export function AdminAuditLogPage() {
 
   useEffect(() => {
     let active = true;
-    setLoading(true);
-    setError(null);
 
     void backendRequest<{ data: AuditLogApiItem[] }>(
       '/admin/audit-logs?limit=200',
@@ -87,6 +86,8 @@ export function AdminAuditLogPage() {
     )
       .then((response) => {
         if (!active) return;
+        setError(null);
+        setFetchedAtMs(Date.now());
         const list = Array.isArray(response?.data) ? response.data : [];
         setLogs(
           list.map((row) => {
@@ -148,7 +149,7 @@ export function AdminAuditLogPage() {
 
   const filteredLogs = useMemo(() => {
     const q = searchTerm.trim().toLowerCase();
-    const nowMs = Date.now();
+    const nowMs = fetchedAtMs;
 
     const list = logs.filter((log) => {
       const matchSearch =
@@ -188,7 +189,7 @@ export function AdminAuditLogPage() {
         ? a.createdAtMs - b.createdAtMs
         : b.createdAtMs - a.createdAtMs,
     );
-  }, [logs, searchTerm, userFilter, actionFilter, statusFilter, dateFilter]);
+  }, [logs, searchTerm, userFilter, actionFilter, statusFilter, dateFilter, fetchedAtMs]);
 
   const totalPages = Math.max(
     1,

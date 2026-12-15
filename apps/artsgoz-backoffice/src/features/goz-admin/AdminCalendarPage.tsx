@@ -67,8 +67,6 @@ export function AdminCalendarPage({ embedded = false }: { embedded?: boolean } =
 
   useEffect(() => {
     let active = true;
-    setLoading(true);
-    setApiNotice(null);
 
     gozAdminApi
       .listEvents()

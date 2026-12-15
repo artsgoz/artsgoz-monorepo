@@ -75,21 +75,20 @@ export function AdminInternshipsPage({ embedded = false }: { embedded?: boolean 
 
   useEffect(() => {
     let active = true;
-    setLoading(true);
-    setApiNotice(null);
 
     gozAdminApi
       .listInternships()
       .then((res) => {
         if (!active) return;
         setItems(Array.isArray(res?.data) ? res.data : []);
+        setApiNotice(null);
       })
       .catch((err) => {
         if (!active) return;
         setApiNotice(
           err instanceof Error
             ? err.message
-            : 'ยังไม่พบ Backend API สำหรับ /admin/internships',
+            : 'ไม่สามารถโหลดข้อมูลจาก /admin/internships ได้',
         );
       })
       .finally(() => {
@@ -106,10 +105,10 @@ export function AdminInternshipsPage({ embedded = false }: { embedded?: boolean 
     return items.filter((item) => {
       const matchQ =
         !q ||
-        item.position.toLowerCase().includes(q) ||
-        item.company.toLowerCase().includes(q) ||
-        item.category.toLowerCase().includes(q) ||
-        item.location.toLowerCase().includes(q);
+        (item.position || '').toLowerCase().includes(q) ||
+        (item.company || '').toLowerCase().includes(q) ||
+        (item.category || '').toLowerCase().includes(q) ||
+        (item.location || '').toLowerCase().includes(q);
       const matchStatus = statusFilter === 'all' || item.status === statusFilter;
       const matchMode = workModeFilter === 'all' || item.workMode === workModeFilter;
       return matchQ && matchStatus && matchMode;

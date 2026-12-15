@@ -1,8 +1,7 @@
 import { useState } from 'react';
 import { Star, X, CheckCircle2 } from 'lucide-react';
 import { useAuth } from '@base-components';
-import { contactApi } from '../../../api/index.js';
-import { apiClient, getAuthHeadersWithCurrentFirebaseUser } from '../../../api/client.js';
+import { contactApi, internshipApi } from '../../../api/index.js';
 
 interface WriteReviewModalProps {
   isOpen: boolean;
@@ -61,13 +60,25 @@ export function WriteReviewModal({
     };
 
     try {
-      // Try live POST /reviews first; if not yet exposed on backend, route to POST /contacts so GOZ admin still receives the submission
+      // Submit live via POST /reviews; fall back to POST /contacts only if offline/unauthenticated
       try {
-        await apiClient.post(
-          '/reviews',
-          payload,
-          await getAuthHeadersWithCurrentFirebaseUser(),
-        );
+        const res = await internshipApi.createReview({
+          company: payload.company,
+          role: payload.role,
+          content: [
+            payload.content,
+            payload.responsibilities ? `หน้าที่ความรับผิดชอบ: ${payload.responsibilities}` : '',
+            payload.pros ? `ข้อดี: ${payload.pros}` : '',
+            payload.cons ? `ข้อสังเกต: ${payload.cons}` : '',
+            payload.interview_review ? `รีวิวการสัมภาษณ์: ${payload.interview_review}` : '',
+          ]
+            .filter(Boolean)
+            .join('\n\n'),
+          rating: payload.rating,
+        });
+        if (!res.success) {
+          throw new Error(res.message || 'POST /reviews failed');
+        }
       } catch {
         await contactApi.submitContact({
           name: payload.author,

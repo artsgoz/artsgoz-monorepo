@@ -64,8 +64,6 @@ export function AdminReviewsPage({
 
   useEffect(() => {
     let active = true;
-    setLoading(true);
-    setError(null);
 
     void backendRequest<{
       data: {

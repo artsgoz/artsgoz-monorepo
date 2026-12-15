@@ -39,6 +39,7 @@ export interface InternshipReviewItem {
   interviewReviewTh: string;
   interviewReviewEn: string;
   helpfulCount: number;
+  isRaw?: boolean;
 }
 
 export const MOCK_OPEN_INTERNSHIPS: InternshipCardItem[] = [

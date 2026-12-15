@@ -376,7 +376,7 @@ export function GozAdminLayout({
                   {/* Nested Dropdown Submenu */}
                   {hasChildren && isOpen && (
                     <div className="ml-6 pl-3 mt-0.5 mb-1 border-l border-[#E5E5E7] flex flex-col gap-0.5">
-                      {group.children!.map((sub) => {
+                      {(group.children ?? []).map((sub) => {
                         const subActive = sub.isActive(
                           location.pathname,
                           location.search,

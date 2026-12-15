@@ -111,8 +111,6 @@ export function AdminDashboardPage() {
 
   useEffect(() => {
     let active = true;
-    setLoading(true);
-    setErrorMessage(null);
 
     Promise.allSettled([
       backendRequest<{ success: boolean; data: GozOverviewResponse }>(

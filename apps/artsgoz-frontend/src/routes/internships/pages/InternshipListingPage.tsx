@@ -5,6 +5,7 @@ import { AnimatePresence, motion } from 'framer-motion';
 import { Search } from 'lucide-react';
 import { Pagination } from '@artsgoz/design-system';
 import { Footer } from '../../../components/Footer/index.js';
+import { internshipApi } from '../../../api/index.js';
 import { useMobileDetailOverlay } from '../../../hooks/useMobileDetailOverlay.js';
 import {
   FilterBar,
@@ -14,7 +15,9 @@ import {
   POSITIONS_PER_PAGE,
   getCategoryLabel,
   getCompanyById,
+  mapBackendInternshipToPosition,
   useBookmarkedInternships,
+  type CompanyProfile,
   type InternshipFilterState,
   type InternshipPosition,
 } from '../../../features/internships/index.js';
@@ -35,6 +38,12 @@ export default function InternshipListingPage() {
   const isEn = i18n.language?.startsWith('en');
   const [searchParams, setSearchParams] = useSearchParams();
 
+  const [livePositions, setLivePositions] = useState<InternshipPosition[] | null>(
+    null,
+  );
+  const [liveCompanies, setLiveCompanies] = useState<
+    Record<string, CompanyProfile>
+  >({});
   const [filters, setFilters] = useState<InternshipFilterState>({
     ...DEFAULT_FILTERS,
     searchQuery: searchParams.get('q') ?? '',
@@ -53,15 +62,38 @@ export default function InternshipListingPage() {
   const { bookmarkedIds, toggleBookmark, isBookmarked } =
     useBookmarkedInternships();
 
+  // Load live open internships from Go backend (fallback to static mock if unreachable)
   useEffect(() => {
-    const companyParam = searchParams.get('company');
-    const qParam = searchParams.get('q');
-    setFilters((prev) => ({
-      ...prev,
-      companyId: companyParam,
-      ...(qParam !== null ? { searchQuery: qParam } : {}),
-    }));
-  }, [searchParams]);
+    let active = true;
+    void internshipApi
+      .getInternships({ limit: 100 })
+      .then((res) => {
+        if (!active || !Array.isArray(res.data) || res.data.length === 0) return;
+        const positions: InternshipPosition[] = [];
+        const companies: Record<string, CompanyProfile> = {};
+        for (const item of res.data) {
+          const mapped = mapBackendInternshipToPosition(item);
+          positions.push(mapped.position);
+          companies[mapped.company.id] = mapped.company;
+        }
+        setLivePositions(positions);
+        setLiveCompanies(companies);
+      })
+      .catch(() => {
+        // Fallback smoothly to INTERNSHIP_POSITIONS when offline
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const resolveCompany = useCallback(
+    (companyId: string): CompanyProfile | undefined =>
+      liveCompanies[companyId] ?? getCompanyById(companyId),
+    [liveCompanies],
+  );
+
+  const sourcePositions = livePositions ?? INTERNSHIP_POSITIONS;
 
   const handleFilterChange = (patch: Partial<InternshipFilterState>) => {
     setFilters((prev) => ({ ...prev, ...patch }));
@@ -98,8 +130,8 @@ export default function InternshipListingPage() {
   const filteredPositions = useMemo(() => {
     const q = filters.searchQuery.trim().toLowerCase();
 
-    const matched = INTERNSHIP_POSITIONS.filter((pos) => {
-      const company = getCompanyById(pos.companyId);
+    const matched = sourcePositions.filter((pos) => {
+      const company = resolveCompany(pos.companyId);
 
       const matchesSearch =
         !q ||
@@ -157,7 +189,7 @@ export default function InternshipListingPage() {
     }
 
     return sorted;
-  }, [filters, bookmarkedIds]);
+  }, [sourcePositions, resolveCompany, filters, bookmarkedIds]);
 
   const totalPages = Math.max(
     1,
@@ -245,7 +277,7 @@ export default function InternshipListingPage() {
                       <InternshipCard
                         key={position.id}
                         position={position}
-                        company={getCompanyById(position.companyId)}
+                        company={resolveCompany(position.companyId)}
                         isEn={isEn}
                         isSelected={selectedPosition?.id === position.id}
                         isCompact={isDetailOpen}
@@ -316,7 +348,7 @@ export default function InternshipListingPage() {
                   >
                     <InternshipDetailPanel
                       position={selectedPosition}
-                      company={getCompanyById(selectedPosition.companyId)}
+                      company={resolveCompany(selectedPosition.companyId)}
                       isEn={isEn}
                       isBookmarked={isBookmarked(selectedPosition.id)}
                       isPositionBookmarked={isBookmarked}

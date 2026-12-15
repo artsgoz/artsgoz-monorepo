@@ -45,8 +45,6 @@ export function AdminUsersPage() {
 
   useEffect(() => {
     let active = true;
-    setLoading(true);
-    setError(null);
 
     void backendRequest<{ data: BackendUser[] }>('/admin/users', {}, true)
       .then((response) => {

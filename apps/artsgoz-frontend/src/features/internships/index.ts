@@ -1,5 +1,6 @@
 export * from './types.js';
 export * from './data.js';
+export * from './apiMapper.js';
 export { useBookmarkedInternships } from './hooks/useBookmarkedInternships.js';
 export { FilterBar } from './components/FilterBar.js';
 export { InternshipCard } from './components/InternshipCard.js';
