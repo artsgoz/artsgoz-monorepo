@@ -1,10 +1,18 @@
-import { apiClient, getAuthHeaders, handleApiError } from './client.js';
+import {
+  apiClient,
+  getAuthHeaders,
+  getAuthHeadersWithCurrentFirebaseUser,
+  handleApiError,
+} from './client.js';
 import type {
   AdminDashboardResponse,
+  ApiResponse,
   LoginRequest,
   LoginResponse,
   MeResponse,
+  PDPAStatus,
   RegisterRequest,
+  UpdateProfileInput,
   UpdateUserRoleRequest,
   User,
 } from './types.js';
@@ -32,6 +40,49 @@ export const login = async (data: LoginRequest): Promise<LoginResponse> => {
 export const getMe = async (token: string): Promise<MeResponse> => {
   try {
     const res = await apiClient.get<MeResponse>('/me', getAuthHeaders(token));
+    return res.data;
+  } catch (error) {
+    return handleApiError(error);
+  }
+};
+
+export const getPdpaStatus = async (): Promise<ApiResponse<PDPAStatus>> => {
+  try {
+    const res = await apiClient.get<ApiResponse<PDPAStatus>>(
+      '/user/pdpa',
+      await getAuthHeadersWithCurrentFirebaseUser(),
+    );
+    return res.data;
+  } catch (error) {
+    return handleApiError(error);
+  }
+};
+
+export const recordPdpa = async (
+  agreed: boolean,
+  version = '1.0',
+): Promise<ApiResponse<PDPAStatus>> => {
+  try {
+    const res = await apiClient.post<ApiResponse<PDPAStatus>>(
+      '/user/pdpa',
+      { agreed, version },
+      await getAuthHeadersWithCurrentFirebaseUser(),
+    );
+    return res.data;
+  } catch (error) {
+    return handleApiError(error);
+  }
+};
+
+export const updateMyProfile = async (
+  data: UpdateProfileInput,
+): Promise<MeResponse> => {
+  try {
+    const res = await apiClient.put<MeResponse>(
+      '/user/me',
+      data,
+      await getAuthHeadersWithCurrentFirebaseUser(),
+    );
     return res.data;
   } catch (error) {
     return handleApiError(error);
