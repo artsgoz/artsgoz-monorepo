@@ -16,10 +16,11 @@ import { LinktreeMiniScreen } from '../components/LinktreeMiniScreen';
 interface FAQItem {
   id: string;
   category: 'general' | 'registration' | 'tracker' | 'website';
-  /** Translation key for the question */
+  /** Translation key or raw question text from API */
   questionKey: string;
-  /** Translation key for the answer */
+  /** Translation key or raw answer text from API */
   answerKey: string;
+  isRaw?: boolean;
 }
 
 /**
@@ -85,6 +86,7 @@ export default function HelpPage() {
               ) || 'general') as FAQItem['category'],
               questionKey: item.question,
               answerKey: item.answer,
+              isRaw: true,
             })),
           );
       })
@@ -144,12 +146,15 @@ export default function HelpPage() {
     }
   };
 
-  // Filter by category and search — compare against translated text
+  // Filter by category and search — handle both i18n keys and raw API text safely
+  const resolveFaqText = (faq: FAQItem, field: 'questionKey' | 'answerKey') =>
+    faq.isRaw ? faq[field] : t(faq[field]);
+
   const filteredFAQs = faqs.filter((faq) => {
     const matchesCategory =
       selectedCategory === 'all' || faq.category === selectedCategory;
-    const translatedQ = t(faq.questionKey).toLowerCase();
-    const translatedA = t(faq.answerKey).toLowerCase();
+    const translatedQ = resolveFaqText(faq, 'questionKey').toLowerCase();
+    const translatedA = resolveFaqText(faq, 'answerKey').toLowerCase();
     const matchesSearch =
       translatedQ.includes(searchQuery.toLowerCase()) ||
       translatedA.includes(searchQuery.toLowerCase());
@@ -215,16 +220,22 @@ export default function HelpPage() {
                 {filteredFAQs.length > 0 ? (
                   filteredFAQs.map((faq) => {
                     const isExpanded = expandedId === faq.id;
+                    const qText = resolveFaqText(faq, 'questionKey');
+                    const aText = resolveFaqText(faq, 'answerKey');
+                    const displayTitle =
+                      qText.endsWith('?') || qText.endsWith('？')
+                        ? qText
+                        : `${qText} ?`;
                     return (
                       <AccordionItem
                         key={faq.id}
-                        title={`${t(faq.questionKey)} ?`}
+                        title={displayTitle}
                         isOpen={isExpanded}
                         onToggle={() => toggleAccordion(faq.id)}
                         className="first:pt-0"
                       >
                         <p className="text-[16px] md:text-[18px] font-normal text-[#6D6D6D] leading-relaxed font-serif">
-                          {t(faq.answerKey)}
+                          {aText}
                         </p>
                       </AccordionItem>
                     );
