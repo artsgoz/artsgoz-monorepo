@@ -737,12 +737,44 @@ export const gozAdminApi = {
     return { data: items.map(mapBackendCurriculumToMajor) };
   },
   saveMajor: async (
-    _id: string,
-    _payload: Partial<AdminMajorItem>,
+    id: string,
+    payload: Partial<AdminMajorItem>,
   ): Promise<{ data: AdminMajorItem }> => {
-    throw new Error(
-      'Backend ยังไม่รองรับการแก้ไขหลักสูตรรายรายการ (PUT /admin/curricula/:id)',
+    const body: Record<string, unknown> = {};
+    if (payload.nameTh !== undefined) body.name = payload.nameTh.trim();
+    if (payload.nameEn !== undefined && payload.nameEn.trim()) {
+      body.code = payload.nameEn.trim();
+    }
+    if (payload.revisionTh !== undefined) {
+      const yearMatch = payload.revisionTh.match(/\d{4}/);
+      if (yearMatch) body.active_year = yearMatch[0];
+    }
+    if (payload.totalCredits !== undefined) {
+      const parsed = Number.parseInt(payload.totalCredits, 10);
+      if (parsed > 0) body.total_credits = parsed;
+    }
+    if (payload.departmentTh?.trim()) {
+      const deptRes = await backendRequest<{ data: AdminDepartmentItem[] }>(
+        '/departments',
+        {},
+        false,
+      );
+      const depts = Array.isArray(deptRes?.data) ? deptRes.data : [];
+      const needle = payload.departmentTh.trim().toLowerCase();
+      const matched = depts.find(
+        (d) =>
+          d.name.toLowerCase() === needle ||
+          d.code.toLowerCase() === needle ||
+          d.name.toLowerCase().includes(needle),
+      );
+      if (matched) body.department_id = matched.id;
+    }
+    const res = await backendRequest<{ data: BackendCurriculum }>(
+      `/admin/curricula/${encodeURIComponent(id)}`,
+      { method: 'PUT', body: JSON.stringify(body) },
+      true,
     );
+    return { data: mapBackendCurriculumToMajor(res.data) };
   },
   createMajor: async (
     payload: Omit<AdminMajorItem, 'id'>,
