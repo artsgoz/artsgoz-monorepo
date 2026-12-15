@@ -1,135 +1,139 @@
-import { Article } from './types';
+import type { ArticleDetail } from './types.js';
 import ArticleBannerMock from '../../assets/ArticleBannerMock.jpg';
 
-export const AKSORNSARA_CATEGORIES = [
-  'categories.all',
-  'categories.general',
-  'categories.literature',
-  'categories.society',
-  'categories.festival',
-];
+// Year helper utilities for Buddhist Era (BE 2569..2564) and Christian Era (CE 2026..2021)
+export const toBuddhistYear = (yearStr?: string | number): string => {
+  if (!yearStr) return '';
+  const str = String(yearStr).trim();
+  let candidate = str;
+  if (str.includes('/')) {
+    const parts = str.split('/');
+    candidate = parts[parts.length - 1];
+  }
+  const match = candidate.match(/\d+/);
+  if (!match) return '';
+  const num = parseInt(match[0], 10);
+  if (isNaN(num)) return '';
+  if (num >= 2500) return String(num);
+  if (num >= 2000 && num < 2100) return String(num + 543);
+  if (num < 100) {
+    return num > 40 ? String(2500 + num) : String(2000 + num + 543);
+  }
+  return String(num);
+};
 
+export const toChristianYear = (yearStr?: string | number): string => {
+  if (!yearStr) return '';
+  const str = String(yearStr).trim();
+  let candidate = str;
+  if (str.includes('/')) {
+    const parts = str.split('/');
+    candidate = parts[parts.length - 1];
+  }
+  const match = candidate.match(/\d+/);
+  if (!match) return '';
+  const num = parseInt(match[0], 10);
+  if (isNaN(num)) return '';
+  if (num >= 2500) return String(num - 543);
+  if (num >= 2000 && num < 2100) return String(num);
+  if (num < 100) {
+    return num > 40 ? String(2500 + num - 543) : String(2000 + num);
+  }
+  return String(num);
+};
+
+export const formatYearTag = (year?: string | number, fallbackDate?: string): string => {
+  if (year) {
+    const be = toBuddhistYear(year);
+    if (be) return `ปี ${be}`;
+  }
+  if (fallbackDate) {
+    const be = toBuddhistYear(fallbackDate);
+    if (be) return `ปี ${be}`;
+  }
+  return 'ปี 2569';
+};
+
+// Filter categories by publication year (BE)
+export const AKSORNSARA_YEAR_CATEGORIES = [
+  'all',
+  'ปี 2569',
+  'ปี 2568',
+  'ปี 2567',
+  'ปี 2566',
+  'ปี 2565',
+  'ปี 2564',
+] as const;
+
+export const AKSORNSARA_CATEGORIES = AKSORNSARA_YEAR_CATEGORIES;
 export const SARANEEYAKORN_CATEGORIES = AKSORNSARA_CATEGORIES;
 
-export const MOCK_ARTICLES: Article[] = [
-  {
-    id: 'art-01',
-    title: 'mock.art01.title',
-    excerpt: 'mock.art01.excerpt',
-    imageUrl: ArticleBannerMock,
-    date: '14/02/69',
-    href: '/articles/art-01',
-    author: 'mock.art01.author',
-    category: 'categories.literature',
-    content: [
-      'mock.art01.content_0',
-      'mock.art01.content_1',
-      'mock.art01.content_2',
-    ],
-  },
-  {
-    id: 'art-02',
-    title: 'mock.art02.title',
-    excerpt: 'mock.art02.excerpt',
-    imageUrl: ArticleBannerMock,
-    date: '10/02/69',
-    href: '/articles/art-02',
-    author: 'mock.art02.author',
-    category: 'categories.general',
-    content: [
-      'mock.art02.content_0',
-      'mock.art02.content_1',
-      'mock.art02.content_2',
-    ],
-  },
-  {
-    id: 'art-03',
-    title: 'mock.art03.title',
-    excerpt: 'mock.art03.excerpt',
-    imageUrl: ArticleBannerMock,
-    date: '05/02/69',
-    href: '/articles/art-03',
-    author: 'mock.art03.author',
-    category: 'categories.literature',
-    content: [
-      'mock.art03.content_0',
-      'mock.art03.content_1',
-      'mock.art03.content_2',
-    ],
-  },
-  {
-    id: 'art-04',
-    title: 'mock.art04.title',
-    excerpt: 'mock.art04.excerpt',
-    imageUrl: ArticleBannerMock,
-    date: '28/01/69',
-    href: '/articles/art-04',
-    author: 'mock.art04.author',
-    category: 'categories.society',
-    content: [
-      'mock.art04.content_0',
-      'mock.art04.content_1',
-      'mock.art04.content_2',
-    ],
-  },
-  {
-    id: 'art-05',
-    title: 'mock.art05.title',
-    excerpt: 'mock.art05.excerpt',
-    imageUrl: ArticleBannerMock,
-    date: '20/01/69',
-    href: '/articles/art-05',
-    author: 'mock.art05.author',
-    category: 'categories.festival',
-    content: [
-      'mock.art05.content_0',
-      'mock.art05.content_1',
-      'mock.art05.content_2',
-    ],
-  },
-  {
-    id: 'art-06',
-    title: 'mock.art06.title',
-    excerpt: 'mock.art06.excerpt',
-    imageUrl: ArticleBannerMock,
-    date: '15/01/69',
-    href: '/articles/art-06',
-    author: 'mock.art06.author',
-    category: 'categories.literature',
-    content: [
-      'mock.art06.content_0',
-      'mock.art06.content_1',
-      'mock.art06.content_2',
-    ],
-  },
-  {
-    id: 'art-07',
-    title: 'mock.art07.title',
-    excerpt: 'mock.art07.excerpt',
-    imageUrl: ArticleBannerMock,
-    date: '10/01/69',
-    href: '/articles/art-07',
-    author: 'mock.art07.author',
-    category: 'categories.society',
-    content: [
-      'mock.art07.content_0',
-      'mock.art07.content_1',
-      'mock.art07.content_2',
-    ],
-  },
-  {
-    id: 'art-08',
-    title: 'mock.art08.title',
-    excerpt: 'mock.art08.excerpt',
-    imageUrl: ArticleBannerMock,
-    date: '01/01/69',
-    href: '/articles/art-08',
-    author: 'mock.art08.author',
-    category: 'categories.festival',
-    content: [
-      'mock.art08.content_0',
-      'mock.art08.content_1',
-      'mock.art08.content_2',
-    ],
-  },
-];
+export const AKSORNSARA_TAGS = [
+  'ปี 2569',
+  'ปี 2568',
+  'ปี 2567',
+  'ปี 2566',
+  'ปี 2565',
+  'ปี 2564',
+  'สาราณียกร',
+] as const;
+
+export const AKSORNSARA_YEARS = [
+  'all',
+  '2026',
+  '2025',
+  '2024',
+  '2023',
+  '2022',
+  '2021',
+] as const;
+
+/**
+ * Checks if an article preview is legitimately published for public viewing (F-DTL-024).
+ */
+export const isPubliclyPublished = (article: {
+  status?: string;
+  publishedAt?: string;
+  scheduledAt?: string;
+  date?: string;
+}): boolean => {
+  if (
+    article.status &&
+    article.status !== 'เผยแพร่แล้ว' &&
+    article.status.toLowerCase() !== 'published'
+  ) {
+    return false;
+  }
+  const dateStr = article.publishedAt || article.scheduledAt;
+  if (dateStr) {
+    const timestamp = new Date(dateStr).getTime();
+    if (!isNaN(timestamp) && timestamp > Date.now()) {
+      return false;
+    }
+  }
+  return true;
+};
+
+/**
+ * Saves an admin preview payload into sessionStorage when opened via Backoffice "ดูหน้าบ้าน".
+ */
+export const saveMockArticleToSession = (article: ArticleDetail): void => {
+  if (typeof window === 'undefined' || !window.sessionStorage) return;
+  try {
+    const raw = sessionStorage.getItem('aksornsara_mock_articles');
+    const current: ArticleDetail[] = raw ? JSON.parse(raw) : [];
+    const existingIndex = current.findIndex((a) => a.id === article.id);
+    let updated: ArticleDetail[];
+    if (existingIndex >= 0) {
+      updated = [...current];
+      updated[existingIndex] = article;
+    } else {
+      updated = [article, ...current];
+    }
+    sessionStorage.setItem('aksornsara_mock_articles', JSON.stringify(updated));
+  } catch (e) {
+    console.warn('Failed to save preview article to sessionStorage', e);
+  }
+};
+
+export { ArticleBannerMock };

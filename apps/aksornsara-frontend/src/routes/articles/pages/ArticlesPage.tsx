@@ -397,23 +397,19 @@ export default function ArticlesPage() {
                 </h1>
               </div>
 
-              {/* Search Input Pill */}
-              <div className="w-full h-[46px] bg-white rounded-full border border-[#D0D0D1] focus-within:border-[#DE5D8F] focus-within:ring-2 focus-within:ring-[#FCEFF4] flex items-center justify-between px-5 transition-all">
-                <input
-                  type="text"
-                  value={savedSearchQuery}
-                  onChange={(e) => setSavedSearchQuery(e.target.value)}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter') {
-                      (e.target as HTMLInputElement).blur();
-                    }
-                  }}
-                  placeholder="ค้นหาบทความที่บันทึกไว้"
-                  className="w-full bg-transparent border-none outline-none text-[16px] md:text-[17px] text-[#404041] placeholder-[#99999A]"
-                  style={{ fontFamily: "'ChulaCharasNew', serif" }}
-                />
-                <Search size={19} className="text-[#6D6D6D] shrink-0 ml-2" strokeWidth={2} />
-              </div>
+              {/* Search Input Pill (Unified Design System SearchInput) */}
+              <SearchInput
+                size="lg"
+                value={savedSearchQuery}
+                onChange={(e) => setSavedSearchQuery(e.target.value)}
+                onClear={() => setSavedSearchQuery('')}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') {
+                    (e.target as HTMLInputElement).blur();
+                  }
+                }}
+                placeholder="ค้นหาบทความที่บันทึกไว้"
+              />
 
               {/* Section Subtitle + Count */}
               <div className="flex items-center gap-2.5 w-full pt-1">

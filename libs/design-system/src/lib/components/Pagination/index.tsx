@@ -63,10 +63,10 @@ export function Pagination({
     <div className={`flex items-center justify-center gap-2 ${className}`}>
       {/* Left Chevron Button */}
       <IconButton
+        size="sm"
         icon={<ChevronLeft size={16} />}
         onClick={() => onPageChange(currentPage - 1)}
         disabled={currentPage === 1}
-        className="w-[32px] h-[32px] p-0 flex items-center justify-center"
         aria-label="Previous page"
       />
 
@@ -97,10 +97,10 @@ export function Pagination({
 
       {/* Right Chevron Button */}
       <IconButton
+        size="sm"
         icon={<ChevronRight size={16} />}
         onClick={() => onPageChange(currentPage + 1)}
         disabled={currentPage === totalPages}
-        className="w-[32px] h-[32px] p-0 flex items-center justify-center"
         aria-label="Next page"
       />
     </div>

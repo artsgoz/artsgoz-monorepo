@@ -75,6 +75,13 @@ function SidebarContent({ onItemClick }: SidebarContentProps) {
         pathname === '/aksornsara/settings' ||
         pathname === '/saraneeyakorn/settings',
     },
+    {
+      id: 'goz-admin',
+      icon: ChevronLeft,
+      label: 'กลับหน้าหลัก ก.อศ.',
+      path: '/admin',
+      isActive: () => false,
+    },
   ];
 
   return (

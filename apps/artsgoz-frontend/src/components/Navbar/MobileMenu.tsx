@@ -15,7 +15,7 @@ export function MobileMenuToggle({ isOpen, onClick }: MobileMenuToggleProps) {
   return (
     <button
       type="button"
-      className="lg:hidden p-2 text-[#404041] hover:text-[#DE5D8F] hover:bg-[#FCEFF4]/60 active:scale-95 transition-all border-none bg-transparent cursor-pointer w-[44px] h-[44px] flex items-center justify-center rounded-[8px] shrink-0"
+      className="lg:hidden p-2 text-[#404041] hover:bg-[#F5F5F6] active:scale-95 transition-all border-none bg-transparent cursor-pointer w-[44px] h-[44px] flex items-center justify-center rounded-[8px] shrink-0"
       onClick={onClick}
       aria-label={isOpen ? 'ปิดเมนู' : 'เปิดเมนู'}
       title={isOpen ? 'ปิดเมนู' : 'เปิดเมนู'}

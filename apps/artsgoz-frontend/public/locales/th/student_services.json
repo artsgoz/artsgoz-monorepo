@@ -165,39 +165,30 @@
   },
   "professors": {
     "title": "รายนามอาจารย์และบุคลากร",
-    "search_placeholder": "ค้นหาชื่ออาจารย์, ภาควิชา...",
+    "total_unit": "รายชื่อ",
+    "search_placeholder": "ค้นหาชื่ออาจารย์ (ไทย/อังกฤษ), ชื่อย่อ, ภาควิชา...",
     "search_btn": "ค้นหา",
-    "filter_btn": "กรองตามภาควิชา",
-    "department_label": "ภาควิชา",
-    "status_label": "สถานะ",
+    "filter_btn": "ตัวกรองและเรียงลำดับ",
+    "filter_button_label": "ตัวกรอง",
+    "filter_popover_title": "ตัวกรองและเรียงลำดับ",
+    "search_department_placeholder": "ค้นหาภาควิชา...",
+    "sort_label": "เรียงลำดับรายชื่อ",
+    "reset_filters": "ล้างตัวกรอง",
+    "sort": {
+      "default": "ค่าเริ่มต้น",
+      "name_asc": "ชื่อ ก–ฮ / A–Z",
+      "name_desc": "ชื่อ ฮ–ก / Z–A",
+      "department_asc": "เรียงตามภาควิชา"
+    },
+    "department_label": "สังกัดภาควิชา",
+    "name_th_label": "ชื่อ-นามสกุล (ไทย)",
+    "name_en_label": "ชื่อ-นามสกุล (อังกฤษ)",
     "no_results": "ไม่พบข้อมูลอาจารย์",
     "back": "ย้อนกลับ",
-    "abbreviation_label": "ชื่อย่อ",
-    "department_agency_label": "ภาควิชา / สังกัด",
-    "location_label": "ห้องทำงาน / สถานที่ติดต่อ",
-    "achievements_label": "ผลงานทางวิชาการ",
-    "qualifications_label": "คุณวุฒิการศึกษา",
-    "courses_label": "รายวิชาที่สอน",
+    "abbreviation_label": "ชื่อย่ออาจารย์",
+    "department_agency_label": "สังกัดภาควิชา",
     "departments": {
-      "all": "ภาควิชาทั้งหมด",
-      "library_science": "ภาควิชาบรรณารักษศาสตร์",
-      "thai": "ภาควิชาภาษาไทย",
-      "english": "ภาควิชาภาษาอังกฤษ",
-      "history": "ภาควิชาประวัติศาสตร์",
-      "philosophy": "ภาควิชาปรัชญา",
-      "french": "ภาควิชาภาษาฝรั่งเศส",
-      "drama": "ภาควิชาศิลปการละคร",
-      "geography": "ภาควิชาภูมิศาสตร์",
-      "german": "ภาควิชาภาษาเยอรมัน",
-      "spanish": "ภาควิชาภาษาสเปน",
-      "psychology": "ภาควิชาจิตวิทยา",
-      "chinese": "ภาควิชาภาษาจีน"
-    },
-    "status": {
-      "all": "สถานะทั้งหมด",
-      "government_officer": "ข้าราชการ",
-      "university_employee": "พนักงานมหาวิทยาลัย",
-      "temporary_employee": "ลูกจ้างชั่วคราว"
+      "all": "ทุกภาควิชา / สังกัด"
     }
   }
 }

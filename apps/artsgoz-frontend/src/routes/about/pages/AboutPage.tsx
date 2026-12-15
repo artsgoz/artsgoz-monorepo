@@ -60,9 +60,13 @@ function AccordionItem({ title, icon, isOpen, onToggle, children }: AccordionIte
   );
 }
 
-export default function AboutPage() {
+export interface AboutSectionProps {
+  defaultOpenSection?: string | null;
+}
+
+export function AboutSection({ defaultOpenSection = 'vision' }: AboutSectionProps) {
   const { t } = useTranslation('about');
-  const [openSection, setOpenSection] = useState<string | null>('vision');
+  const [openSection, setOpenSection] = useState<string | null>(defaultOpenSection);
 
   const toggleSection = (section: string) => {
     setOpenSection(prev => (prev === section ? null : section));
@@ -99,10 +103,7 @@ export default function AboutPage() {
   ];
 
   return (
-    <>
-      <div className="w-full bg-white min-h-screen">
-        {/* ── Main Content ── */}
-        <div className="max-w-[1097px] mx-auto px-4 md:px-6 py-12 md:py-20 flex flex-col gap-16 md:gap-24">
+    <div className="max-w-[1097px] mx-auto w-full flex flex-col gap-16 md:gap-24">
           
           {/* ── Hero / Intro Row ── */}
           <div className="flex flex-col lg:flex-row items-center lg:items-start justify-between gap-10 lg:gap-20">
@@ -174,7 +175,7 @@ export default function AboutPage() {
                 {downloadForms.map((form, index) => (
                   <div 
                     key={index}
-                    className="p-4 rounded-xl border border-gray-100 bg-[#FDF8FA]/50 hover:bg-[#FDF8FA] transition-colors flex flex-col justify-between gap-4"
+                    className="p-4 rounded-xl border border-gray-100 bg-white hover:bg-[#F5F5F6] transition-colors flex flex-col justify-between gap-4"
                   >
                     <div className="flex flex-col gap-1.5">
                       <div className="flex items-start gap-2.5">
@@ -231,7 +232,7 @@ export default function AboutPage() {
                     link.click();
                   }}
                   variant="outline"
-                  className="font-serif border-[#DE5D8F] text-[#DE5D8F] hover:bg-[#FDF8FA] h-[46px] rounded-xl font-bold text-[15px]"
+                  className="font-serif border-[#DE5D8F] text-[#DE5D8F] bg-white hover:bg-[#F5F5F6] h-[46px] rounded-xl font-bold text-[15px]"
                 >
                   <Download size={16} />
                   {t('download_flowchart_btn')}
@@ -240,6 +241,16 @@ export default function AboutPage() {
             </AccordionItem>
 
           </div>
+    </div>
+  );
+}
+
+export default function AboutPage() {
+  return (
+    <>
+      <div className="w-full bg-white min-h-screen">
+        <div className="px-4 md:px-6 py-12 md:py-20">
+          <AboutSection defaultOpenSection="vision" />
         </div>
       </div>
       <Footer />

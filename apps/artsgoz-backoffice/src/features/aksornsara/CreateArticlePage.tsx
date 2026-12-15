@@ -1459,7 +1459,7 @@ export function CreateArticlePage() {
                 <label
                   className="font-bold text-[#1A1C1C] text-[18px] font-serif"
                 >
-                  เนื้อหาบทความ (TipTap Rich Text Editor) *
+                  เนื้อหาบทความ
                 </label>
                 <TiptapEditor
                   content={content}

@@ -97,6 +97,6 @@ export const NAV_ITEMS: NavItem[] = [
 ];
 
 export const DROPDOWN_ITEMS: DropdownItem[] = [
-  { label: 'navbar.internships_dropdown_review', path: PATHS.INTERNSHIPS },
   { label: 'navbar.internships_dropdown_open',   path: PATHS.INTERNSHIPS_OPEN },
+  { label: 'navbar.internships_dropdown_review', path: PATHS.INTERNSHIPS_REVIEW },
 ];
