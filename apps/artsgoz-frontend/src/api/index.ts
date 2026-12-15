@@ -7,3 +7,5 @@ export * as reviewApi from './review.js';
 export * as professorApi from './professor.js';
 export * as academicApi from './academic.js';
 export * as internshipApi from './internship.js';
+export * as documentApi from './document.js';
+export * as clubApi from './club.js';

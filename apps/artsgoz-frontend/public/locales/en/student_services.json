@@ -154,6 +154,14 @@
     "filter_label": "Filter Status",
     "no_results_title": "No documents found",
     "no_results_desc": "Try searching with a different document name or keyword",
+    "categories": {
+      "saved": "Saved",
+      "courses": "Courses & Registration",
+      "scholarships": "Scholarships",
+      "internships": "Internships",
+      "kos": "GOZ Activities",
+      "others": "Others"
+    },
     "status": {
       "failed": "Urgent",
       "pending": "Pending",

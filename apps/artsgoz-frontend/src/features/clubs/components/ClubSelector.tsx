@@ -3,8 +3,13 @@ import { useSearchParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { MOCK_CLUBS } from '../constants.js';
+import type { Club } from '../types.js';
 
-export function ClubSelector() {
+interface ClubSelectorProps {
+  clubs?: Club[];
+}
+
+export function ClubSelector({ clubs = MOCK_CLUBS }: ClubSelectorProps) {
   const { t } = useTranslation('clubs');
   const [searchParams, setSearchParams] = useSearchParams();
   const activeId = searchParams.get('id') || 'club-04'; // Default to Dance Club (club-04)
@@ -55,9 +60,9 @@ export function ClubSelector() {
           [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none]
         "
       >
-        {MOCK_CLUBS.map((club) => {
+        {clubs.map((club) => {
           const isActive = club.id === activeId;
-          const translatedName = t(club.nameKey);
+          const translatedName = club.isRaw ? club.nameKey : t(club.nameKey);
           return (
             <button
               key={club.id}
@@ -77,7 +82,15 @@ export function ClubSelector() {
                   }
                 `}
               >
-                <div className="w-full h-full bg-[#D0D0D1]" />
+                {club.imageUrl ? (
+                  <img
+                    src={club.imageUrl}
+                    alt={translatedName}
+                    className="w-full h-full object-cover"
+                  />
+                ) : (
+                  <div className="w-full h-full bg-[#D0D0D1]" />
+                )}
                 {isActive && (
                   <div className="absolute inset-0 bg-[#DE5D8F]/10 pointer-events-none" />
                 )}

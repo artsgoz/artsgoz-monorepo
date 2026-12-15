@@ -80,11 +80,11 @@ export function DocumentCard({
         <div className="flex-1 min-w-0 flex flex-col justify-center">
           {/* File Name */}
           <h3 className="font-[ChulaCharasNew] text-black font-bold truncate leading-tight text-[14px] md:text-[24px]">
-            {t(doc.nameKey)}
+            {doc.isRaw ? doc.nameKey : t(doc.nameKey)}
           </h3>
           {/* Description */}
           <p className="font-[ChulaCharasNew] text-[#6D6D6D] font-normal truncate mt-0.5 md:mt-1 leading-normal text-[14px] md:text-[20px]">
-            {t(doc.detailsKey)}
+            {doc.isRaw ? doc.detailsKey : t(doc.detailsKey)}
           </p>
         </div>
 

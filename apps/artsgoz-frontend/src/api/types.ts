@@ -364,3 +364,75 @@ export interface CreateReviewPayload {
   language_tag?: string;
   logo_placeholder?: string;
 }
+
+// ==========================================
+// 7. Documents & Forms Types
+// ==========================================
+
+export interface DocumentApiItem {
+  id: string;
+  name: string;
+  details: string;
+  category: string;
+  status: 'failed' | 'pending' | 'neutral' | 'none';
+  file_url: string;
+  file_name: string;
+  file_size: number;
+  is_active: boolean;
+  is_bookmarked?: boolean;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface ListDocumentsParams {
+  q?: string;
+  category?: string;
+  page?: number;
+  limit?: number;
+}
+
+// ==========================================
+// 8. Clubs Types
+// ==========================================
+
+export interface ClubActivityApiItem {
+  title: string;
+  description: string;
+  imageUrl: string;
+}
+
+export interface ClubAchievementApiItem {
+  title: string;
+  subtitle: string;
+  description: string;
+  imageUrl: string;
+}
+
+export interface ClubApiItem {
+  id: string;
+  slug: string;
+  name: string;
+  category: string;
+  description: string;
+  about_text: string;
+  activities_text: string;
+  image_url: string;
+  instagram: string;
+  facebook: string;
+  tiktok: string;
+  email: string;
+  phone: string;
+  building: string;
+  gallery_images: string[];
+  activities: ClubActivityApiItem[];
+  achievements: ClubAchievementApiItem[];
+  sort_order: number;
+  is_active: boolean;
+}
+
+export interface ListClubsParams {
+  q?: string;
+  category?: string;
+  page?: number;
+  limit?: number;
+}

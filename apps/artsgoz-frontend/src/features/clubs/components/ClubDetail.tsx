@@ -3,27 +3,32 @@ import { motion } from 'framer-motion';
 import { Mail, Globe, Award, ChevronLeft, ChevronRight } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { MOCK_CLUBS } from '../constants.js';
+import type { Club } from '../types.js';
 
 interface ClubDetailProps {
   clubId: string;
+  clubs?: Club[];
 }
 
-export function ClubDetail({ clubId }: ClubDetailProps) {
+export function ClubDetail({ clubId, clubs = MOCK_CLUBS }: ClubDetailProps) {
   const { t } = useTranslation('clubs');
-  const selectedClub = MOCK_CLUBS.find((c) => c.id === clubId) || MOCK_CLUBS.find((c) => c.id === 'club-04') || MOCK_CLUBS[0];
+  const selectedClub = clubs.find((c) => c.id === clubId || c.slug === clubId) || clubs.find((c) => c.id === 'club-04') || clubs[0];
+  const resolveText = (val: string) => (selectedClub.isRaw ? val : t(val));
+  const clubName = resolveText(selectedClub.nameKey);
+  const clubNameWithoutPrefix = clubName.replace(/^ชมรม\s*/, '');
 
   // Dynamic Fallbacks for clubs that don't have detailed fields populated
-  const aboutText = selectedClub.aboutTextKey ? t(selectedClub.aboutTextKey) : t(selectedClub.descriptionKey);
+  const aboutText = selectedClub.aboutTextKey ? resolveText(selectedClub.aboutTextKey) : resolveText(selectedClub.descriptionKey);
   const activitiesText = selectedClub.activitiesTextKey 
-    ? t(selectedClub.activitiesTextKey)
-    : t('detail.default_activities_desc', { category: t(selectedClub.categoryKey) });
+    ? resolveText(selectedClub.activitiesTextKey)
+    : t('detail.default_activities_desc', { category: resolveText(selectedClub.categoryKey) });
   
   const instagramUsername = selectedClub.instagram || 'arts_goz';
   const facebookUrl = selectedClub.facebook || 'https://www.facebook.com/artsgozcu/';
   const tiktokUrl = selectedClub.tiktok || 'https://www.tiktok.com/@artsgoz';
   const emailAddress = selectedClub.email || 'artsgoz@gmail.com';
 
-  const englishName = t(selectedClub.nameKey, { lng: 'en' });
+  const englishName = selectedClub.isRaw ? selectedClub.nameKey : t(selectedClub.nameKey, { lng: 'en' });
   const safeName = (englishName || selectedClub.id).replace(/\s+/g, '').toLowerCase();
 
   const galleryImages = selectedClub.galleryImages && selectedClub.galleryImages.length > 0 
@@ -37,13 +42,13 @@ export function ClubDetail({ clubId }: ClubDetailProps) {
 
   const activities = selectedClub.activities && selectedClub.activities.length > 0
     ? selectedClub.activities.map(act => ({
-        title: t(act.titleKey),
-        description: t(act.descriptionKey),
+        title: resolveText(act.titleKey),
+        description: resolveText(act.descriptionKey),
         imageUrl: act.imageUrl
       }))
     : [
         {
-          title: t('detail.default_act01_title', { name: t(selectedClub.nameKey) }),
+          title: t('detail.default_act01_title', { name: resolveText(selectedClub.nameKey) }),
           description: t('detail.default_act01_desc'),
           imageUrl: 'https://images.unsplash.com/photo-1511671782779-c97d3d27a1d4?q=80&w=600&fit=crop'
         },
@@ -56,9 +61,9 @@ export function ClubDetail({ clubId }: ClubDetailProps) {
 
   const achievements = selectedClub.achievements && selectedClub.achievements.length > 0
     ? selectedClub.achievements.map(ach => ({
-        title: t(ach.titleKey),
-        subtitle: t(ach.subtitleKey),
-        description: t(ach.descriptionKey),
+        title: resolveText(ach.titleKey),
+        subtitle: resolveText(ach.subtitleKey),
+        description: resolveText(ach.descriptionKey),
         imageUrl: ach.imageUrl
       }))
     : [
@@ -107,7 +112,7 @@ export function ClubDetail({ clubId }: ClubDetailProps) {
         {/* Club Title */}
         <h1 className="text-[32px] md:text-[36px] font-bold leading-tight select-none flex items-center gap-3">
           <span className="w-2.5 h-8 bg-[#DE5D8F] rounded-full shrink-0" />
-          {t('detail.title_suffix', { name: t(selectedClub.nameKey) })}
+          {t('detail.title_suffix', { name: clubNameWithoutPrefix })}
         </h1>
 
         {/* Gallery Carousel & Info Boxes Row */}
@@ -115,7 +120,15 @@ export function ClubDetail({ clubId }: ClubDetailProps) {
           {/* Gallery Carousel (Framer Motion) */}
           <div className="w-full lg:w-[60%] flex flex-col gap-3 min-h-[300px]">
             <div className="relative overflow-hidden w-full aspect-[2.1/1] rounded-[12px] bg-gray-100 shadow-xs group">
-              <div className="absolute inset-0 w-full h-full bg-[#D0D0D1]" />
+              <div className="absolute inset-0 w-full h-full bg-[#D0D0D1]">
+                {galleryImages[activeImgIndex] && (
+                  <img
+                    src={galleryImages[activeImgIndex]}
+                    alt={clubName}
+                    className="w-full h-full object-cover"
+                  />
+                )}
+              </div>
 
               {/* Slider Arrows */}
               <button
@@ -154,7 +167,7 @@ export function ClubDetail({ clubId }: ClubDetailProps) {
             {/* Box 1: What is this club about? */}
             <div className="flex flex-col gap-2 bg-white border-l-4 border-[#DE5D8F] pl-4 py-1">
               <h3 className="text-[20px] font-bold text-black flex items-center gap-2">
-                {t('detail.about_title', { name: t(selectedClub.nameKey) })}
+                {t('detail.about_title', { name: clubNameWithoutPrefix })}
               </h3>
               <p className="text-[15px] leading-relaxed text-[#404041] font-sans font-medium text-justify">
                 {aboutText}
@@ -222,7 +235,7 @@ export function ClubDetail({ clubId }: ClubDetailProps) {
               <div className="flex flex-col items-start leading-tight">
                 <span className="text-[13px] text-gray-500 font-sans">Facebook</span>
                 <span className="text-[15px] font-sans font-bold text-black group-hover:text-[#DE5D8F] transition-colors">
-                  {t('detail.fb_prefix', { name: t(selectedClub.nameKey) })}
+                  {t('detail.fb_prefix', { name: clubNameWithoutPrefix })}
                 </span>
               </div>
             </a>

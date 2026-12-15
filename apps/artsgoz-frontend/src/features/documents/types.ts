@@ -7,6 +7,7 @@ export interface DocumentItem {
   categoryKey: string;
   status: DocumentStatus;
   downloadUrl: string;
+  isRaw?: boolean;
 }
 
 export const DOCUMENT_CATEGORIES = [
