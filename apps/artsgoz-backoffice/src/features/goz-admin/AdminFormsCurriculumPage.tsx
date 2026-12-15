@@ -76,8 +76,6 @@ export function AdminFormsCurriculumPage({
 
   useEffect(() => {
     let active = true;
-    setLoading(true);
-    setApiNotice(null);
 
     Promise.allSettled([
       gozAdminApi.listDocuments(),
@@ -102,11 +100,11 @@ export function AdminFormsCurriculumPage({
           errors.push(
             majorsRes.reason instanceof Error
               ? majorsRes.reason.message
-              : '/admin/curriculum',
+              : '/curricula',
           );
         }
 
-        if (errors.length > 0) setApiNotice(errors[0]);
+        setApiNotice(errors.length > 0 ? errors[0] : null);
       })
       .finally(() => {
         if (active) setLoading(false);
@@ -122,8 +120,8 @@ export function AdminFormsCurriculumPage({
     return documents.filter(
       (d) =>
         !q ||
-        d.titleTh.toLowerCase().includes(q) ||
-        d.departmentTh.toLowerCase().includes(q),
+        (d.titleTh || '').toLowerCase().includes(q) ||
+        (d.departmentTh || '').toLowerCase().includes(q),
     );
   }, [documents, search]);
 
@@ -132,9 +130,9 @@ export function AdminFormsCurriculumPage({
     return majors.filter(
       (m) =>
         !q ||
-        m.nameTh.toLowerCase().includes(q) ||
-        m.nameEn.toLowerCase().includes(q) ||
-        m.departmentTh.toLowerCase().includes(q),
+        (m.nameTh || '').toLowerCase().includes(q) ||
+        (m.nameEn || '').toLowerCase().includes(q) ||
+        (m.departmentTh || '').toLowerCase().includes(q),
     );
   }, [majors, search]);
 

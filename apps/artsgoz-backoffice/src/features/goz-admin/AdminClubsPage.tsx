@@ -63,21 +63,20 @@ export function AdminClubsPage() {
 
   useEffect(() => {
     let active = true;
-    setLoading(true);
-    setApiNotice(null);
 
     gozAdminApi
       .listClubs()
       .then((res) => {
         if (!active) return;
         setClubs(Array.isArray(res?.data) ? res.data : []);
+        setApiNotice(null);
       })
       .catch((err) => {
         if (!active) return;
         setApiNotice(
           err instanceof Error
             ? err.message
-            : 'ยังไม่พบ Backend API สำหรับ /admin/clubs',
+            : 'ไม่สามารถโหลดข้อมูลจาก /admin/clubs ได้',
         );
       })
       .finally(() => {
@@ -94,8 +93,8 @@ export function AdminClubsPage() {
     return clubs.filter(
       (c) =>
         !q ||
-        c.nameTh.toLowerCase().includes(q) ||
-        c.category.toLowerCase().includes(q),
+        (c.nameTh || '').toLowerCase().includes(q) ||
+        (c.category || '').toLowerCase().includes(q),
     );
   }, [clubs, search]);
 
