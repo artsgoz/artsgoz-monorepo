@@ -70,16 +70,20 @@ export interface DashboardStatsDto {
 
 export interface MonthlyTrendDto {
   month: string;
-  label: string;
-  views: number;
+  label?: string;
+  views?: number;
+  visits?: number;
 }
 
 export interface TopArticleDto {
-  id: number;
+  id: string | number;
   title: string;
-  slug: string;
-  view_count: number;
-  published_at: string;
+  slug?: string;
+  view_count?: number;
+  views?: number;
+  views_count?: number;
+  thumb?: string;
+  published_at?: string;
 }
 
 export class ApiHttpError extends Error {
@@ -136,7 +140,9 @@ async function request<T>(
   if (auth.currentUser) {
     try {
       token = await auth.currentUser.getIdToken();
-    } catch {}
+    } catch {
+      // Proceed without token when Firebase token retrieval fails
+    }
   }
   const headers: Record<string, string> = {
     ...(options.body instanceof FormData
@@ -366,19 +372,24 @@ export const aksornsaraApi = {
     status?: string,
     page = 1,
     limit = 20,
-  ): Promise<PaginatedResponse<any>> {
+  ): Promise<PaginatedResponse<Record<string, unknown>>> {
     const q = new URLSearchParams({ page: String(page), limit: String(limit) });
     if (status) q.append('status', status);
-    return request<PaginatedResponse<any>>(`/admin/comments?${q.toString()}`);
+    return request<PaginatedResponse<Record<string, unknown>>>(
+      `/admin/comments?${q.toString()}`,
+    );
   },
 
   async updateCommentStatus(
     id: number | string,
     status: 'approved' | 'rejected' | 'spam',
-  ): Promise<ApiResponse<any>> {
-    return request<ApiResponse<any>>(`/admin/comments/${id}`, {
-      method: 'PATCH',
-      body: JSON.stringify({ status }),
-    });
+  ): Promise<ApiResponse<Record<string, unknown>>> {
+    return request<ApiResponse<Record<string, unknown>>>(
+      `/admin/comments/${id}`,
+      {
+        method: 'PATCH',
+        body: JSON.stringify({ status }),
+      },
+    );
   },
 };
