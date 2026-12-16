@@ -68,10 +68,12 @@ interface CategorySummary {
   article_count?: number;
 }
 
-function formatCompactCount(value: number): string {
-  if (value >= 1_000_000) return `${(value / 1_000_000).toFixed(1)}M`;
-  if (value >= 1_000) return `${(value / 1_000).toFixed(1)}k`;
-  return value.toLocaleString('th-TH');
+function formatCompactCount(value?: number | null): string {
+  const safe = Number(value ?? 0);
+  if (!Number.isFinite(safe)) return '0';
+  if (safe >= 1_000_000) return `${(safe / 1_000_000).toFixed(1)}M`;
+  if (safe >= 1_000) return `${(safe / 1_000).toFixed(1)}k`;
+  return safe.toLocaleString('th-TH');
 }
 
 function formatRelativeThaiDate(iso?: string | null): string {
@@ -152,14 +154,20 @@ export function AdminDashboardPage() {
           Array.isArray(trendsRes.value?.data) &&
           trendsRes.value.data.length > 0
         ) {
-          setTrends(trendsRes.value.data);
+          setTrends(
+            trendsRes.value.data.map((m) => ({
+              month: m.month,
+              label: m.label || m.month,
+              views: Number(m.views ?? m.visits ?? 0),
+            })),
+          );
           anySucceeded = true;
         } else if (loadedOverview?.monthly_activity?.length) {
           setTrends(
             loadedOverview.monthly_activity.map((m) => ({
               month: m.month,
               label: m.month,
-              views: m.count,
+              views: Number(m.count ?? 0),
             })),
           );
         }
@@ -169,15 +177,20 @@ export function AdminDashboardPage() {
           Array.isArray(topArticlesRes.value?.data) &&
           topArticlesRes.value.data.length > 0
         ) {
-          setTopArticles(topArticlesRes.value.data);
+          setTopArticles(
+            topArticlesRes.value.data.map((a) => ({
+              ...a,
+              view_count: Number(a.view_count ?? a.views ?? a.views_count ?? 0),
+            })),
+          );
           anySucceeded = true;
         } else if (loadedOverview?.top_articles?.length) {
           setTopArticles(
             loadedOverview.top_articles.map((a, idx) => ({
-              id: Number(a.id) || idx + 1,
+              id: a.id || idx + 1,
               title: a.title,
               slug: a.id,
-              view_count: a.views,
+              view_count: Number(a.views ?? 0),
               published_at: a.created_at,
             })),
           );
@@ -223,7 +236,7 @@ export function AdminDashboardPage() {
   const filteredTopArticles = useMemo(() => {
     const q = search.trim().toLowerCase();
     if (!q) return topArticles;
-    return topArticles.filter((a) => a.title.toLowerCase().includes(q));
+    return topArticles.filter((a) => (a.title ?? '').toLowerCase().includes(q));
   }, [topArticles, search]);
 
   const filteredActivities = useMemo(() => {
@@ -248,15 +261,18 @@ export function AdminDashboardPage() {
             { month: '05', label: 'MAY', views: 0 },
             { month: '06', label: 'JUN', views: 0 },
           ];
-    const maxViews = Math.max(...displayMonths.map((m) => m.views), 1);
+    const maxViews = Math.max(
+      ...displayMonths.map((m) => Number(m.views ?? m.visits ?? 0)),
+      1,
+    );
     const count = displayMonths.length;
     return displayMonths.map((item, idx) => {
+      const views = Number(item.views ?? item.visits ?? 0);
       const x = count === 1 ? 250 : 40 + (idx * 420) / (count - 1);
-      const y =
-        item.views === 0 ? 155 : 150 - Math.round((item.views / maxViews) * 120);
+      const y = views === 0 ? 155 : 150 - Math.round((views / maxViews) * 120);
       return {
         label: item.label || item.month,
-        views: item.views,
+        views,
         x,
         y,
       };
@@ -275,7 +291,8 @@ export function AdminDashboardPage() {
     overview?.published_articles ?? stats?.published_articles ?? null;
   const pendingCount =
     overview != null
-      ? overview.pending_reviews + overview.pending_contacts
+      ? Number(overview.pending_reviews ?? 0) +
+        Number(overview.pending_contacts ?? 0)
       : stats?.pending_comments ?? null;
 
   const handleExportCsv = async () => {
@@ -679,7 +696,9 @@ export function AdminDashboardPage() {
                           </span>
                         </td>
                         <td className="py-3.5 px-3 text-right font-bold text-[#1A1C1C] text-[15px] whitespace-nowrap">
-                          {art.view_count.toLocaleString('th-TH')}
+                          {Number(
+                            art.view_count ?? art.views ?? art.views_count ?? 0,
+                          ).toLocaleString('th-TH')}
                         </td>
                         <td className="py-3.5 px-3 text-right">
                           <button
