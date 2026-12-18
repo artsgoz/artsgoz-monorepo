@@ -1,5 +1,12 @@
 /// <reference types="vite/client" />
-import DefaultTheme from 'vitepress/theme'
-import './custom.css'
+import type { Theme } from 'vitepress';
+import DefaultTheme from 'vitepress/theme';
+import Mermaid from './Mermaid.vue';
+import './custom.css';
 
-export default DefaultTheme
+export default {
+  extends: DefaultTheme,
+  enhanceApp({ app }) {
+    app.component('Mermaid', Mermaid);
+  },
+} satisfies Theme;

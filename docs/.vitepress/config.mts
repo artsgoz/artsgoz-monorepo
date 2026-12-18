@@ -10,6 +10,21 @@ const configPath = path.resolve(__dirname, 'config.mts');
 export default defineConfig({
   title: 'Artsgoz Docs',
   description: 'Documentation for Artsgoz Monorepo',
+  markdown: {
+    config(md) {
+      const defaultFence = md.renderer.rules.fence?.bind(md.renderer.rules);
+      md.renderer.rules.fence = (tokens, idx, options, env, self) => {
+        const token = tokens[idx];
+        if (token.info.trim().toLowerCase() === 'mermaid') {
+          const encoded = encodeURIComponent(token.content);
+          return `<Mermaid code="${encoded}" />`;
+        }
+        return defaultFence
+          ? defaultFence(tokens, idx, options, env, self)
+          : self.renderToken(tokens, idx, options);
+      };
+    },
+  },
   vite: {
     css: {
       postcss: {
