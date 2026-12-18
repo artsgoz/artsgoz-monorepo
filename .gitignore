@@ -78,3 +78,7 @@ apps/aksornsara-frontend/public/article-images/
 apps/artsgoz-backoffice/public/article-images/
 apps/aksornsara-frontend/src/features/articles/data/local-images-map.json
 exports/
+
+# VitePress
+docs/.vitepress/cache
+docs/.vitepress/dist
