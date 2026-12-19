@@ -18,10 +18,15 @@ module "backend_api" {
   database             = var.backend_api.database
   cors_allowed_origins = var.backend_api.cors_allowed_origins
   max_instances        = var.backend_api.max_instances
+  domain               = var.backend_api.domain
 
   depends_on = [module.project_services]
 }
 
 output "backend_api_url" {
   value = try(module.backend_api[0].service_url, null)
+}
+
+output "backend_api_dns_records" {
+  value = try(module.backend_api[0].dns_records, null)
 }

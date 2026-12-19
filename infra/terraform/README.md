@@ -140,4 +140,6 @@ After `cloud_build_repository` is enabled and Terraform is applied:
    printf '%s' '<password>' | gcloud secrets versions add artsgoz-backend-db-password --data-file=-
    ```
 
+After apply, add the records from the `backend_api_dns_records` output at the DNS provider. Cloud Run issues the certificate once they resolve.
+
 Migrations are not run by CI; run `./migrate up` before deploying code that needs them.

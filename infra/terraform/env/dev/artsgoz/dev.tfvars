@@ -34,4 +34,5 @@ api_base_url = "https://tmp.dev.api.artsgoz.com/api"
 #   ]
 #   max_instances   = 2
 #   repository_name = "artsgoz-artsgoz-backend"
+#   domain          = "dev.api.artsgoz.com"
 # }

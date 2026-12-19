@@ -61,6 +61,7 @@ variable "backend_api" {
     cors_allowed_origins = list(string)
     max_instances        = number
     repository_name      = string
+    domain               = string
   })
   default = null
 }

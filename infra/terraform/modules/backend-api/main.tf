@@ -36,6 +36,10 @@ variable "max_instances" {
   type = number
 }
 
+variable "domain" {
+  type = string
+}
+
 locals {
   name = "artsgoz-backend"
 }
@@ -201,10 +205,28 @@ resource "google_cloud_run_v2_service_iam_member" "deployer" {
   member   = google_service_account.deployer.member
 }
 
+resource "google_cloud_run_domain_mapping" "this" {
+  project  = var.project_id
+  location = var.region
+  name     = var.domain
+
+  metadata {
+    namespace = var.project_id
+  }
+
+  spec {
+    route_name = google_cloud_run_v2_service.this.name
+  }
+}
+
 output "service_url" {
   value = google_cloud_run_v2_service.this.uri
 }
 
 output "deployer_service_account_email" {
   value = google_service_account.deployer.email
+}
+
+output "dns_records" {
+  value = google_cloud_run_domain_mapping.this.status[0].resource_records
 }
