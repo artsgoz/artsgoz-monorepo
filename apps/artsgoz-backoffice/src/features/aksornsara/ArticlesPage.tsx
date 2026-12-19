@@ -7,45 +7,13 @@ import {
   Trash2,
   ExternalLink,
   Plus,
+  ChevronLeft,
+  ChevronRight,
   AlertTriangle,
 } from 'lucide-react';
-import { Pagination } from '@artsgoz/design-system';
 import { AksornsaraLayout } from './AksornsaraLayout';
 import { articlesService, BackofficeArticle } from './services/articlesService';
-import { getPublicArticleUrl } from './services/apiClient';
 import articleThumbFallback from '../../assets/article_thumb.png';
-
-const toBuddhistYear = (yearStr?: string | number): string => {
-  if (!yearStr) return '';
-  const str = String(yearStr).trim();
-  let candidate = str;
-  if (str.includes('/')) {
-    const parts = str.split('/');
-    candidate = parts[parts.length - 1];
-  }
-  const match = candidate.match(/\d+/);
-  if (!match) return '';
-  const num = parseInt(match[0], 10);
-  if (isNaN(num)) return '';
-  if (num >= 2500) return String(num);
-  if (num >= 2000 && num < 2100) return String(num + 543);
-  if (num < 100) {
-    return num > 40 ? String(2500 + num) : String(2000 + num + 543);
-  }
-  return String(num);
-};
-
-const formatYearTag = (year?: string | number, fallbackDate?: string): string => {
-  if (year) {
-    const be = toBuddhistYear(year);
-    if (be) return `ปี ${be}`;
-  }
-  if (fallbackDate) {
-    const be = toBuddhistYear(fallbackDate);
-    if (be) return `ปี ${be}`;
-  }
-  return 'ปี 2569';
-};
 
 export function ArticlesPage() {
   const navigate = useNavigate();
@@ -57,13 +25,9 @@ export function ArticlesPage() {
   // Filter & Sort states
   const [titleSort, setTitleSort] = useState<'asc' | 'desc' | null>(null);
   const [authorSort, setAuthorSort] = useState<'asc' | 'desc' | null>(null);
-  const [statusFilter, setStatusFilter] = useState<
-    'ทั้งหมด' | 'เผยแพร่แล้ว' | 'ร่างบทความ'
-  >('ทั้งหมด');
+  const [statusFilter, setStatusFilter] = useState<'ทั้งหมด' | 'เผยแพร่แล้ว' | 'ร่างบทความ'>('ทั้งหมด');
   const [categoryFilter, setCategoryFilter] = useState<string>('ทั้งหมด');
-  const [dateSort, setDateSort] = useState<'newest' | 'oldest' | null>(
-    'newest',
-  );
+  const [dateSort, setDateSort] = useState<'newest' | 'oldest' | null>('newest');
   const [viewsSort, setViewsSort] = useState<'most' | 'least' | null>(null);
 
   // Pagination
@@ -71,87 +35,51 @@ export function ArticlesPage() {
   const ITEMS_PER_PAGE = 12;
 
   // Delete modal state
-  const [deleteTarget, setDeleteTarget] = useState<BackofficeArticle | null>(
-    null,
-  );
+  const [deleteTarget, setDeleteTarget] = useState<BackofficeArticle | null>(null);
 
-  // Load articles from real backend via articlesService
-  const [articlesList, setArticlesList] = useState<BackofficeArticle[]>(() =>
-    articlesService.getAll(),
-  );
-  const [isLoading, setIsLoading] = useState<boolean>(() =>
-    articlesService.isLoading(),
-  );
-  const [loadError, setLoadError] = useState<string | null>(() =>
-    articlesService.getError(),
-  );
+  // Load articles from articlesService
+  const [articlesList, setArticlesList] = useState<BackofficeArticle[]>(() => articlesService.getAll());
 
   useEffect(() => {
-    void articlesService.syncWithApi();
+    articlesService.syncWithApi();
     return articlesService.subscribe(() => {
       setArticlesList(articlesService.getAll());
-      setIsLoading(articlesService.isLoading());
-      setLoadError(articlesService.getError());
     });
   }, []);
 
   const categories = useMemo(() => {
-    return [
-      'ทั้งหมด',
-      'ปี 2569',
-      'ปี 2568',
-      'ปี 2567',
-      'ปี 2566',
-      'ปี 2565',
-      'ปี 2564',
-    ];
-  }, []);
+    const set = new Set(articlesList.map((a) => a.category).filter(Boolean));
+    return ['ทั้งหมด', ...Array.from(set)];
+  }, [articlesList]);
 
   // Filtered & Sorted Articles
   const filtered = useMemo(() => {
-    return articlesList
-      .filter((item) => {
-        const itemYearTag = formatYearTag(item.year, item.date || item.publishedAt);
-        const matchCategory =
-          categoryFilter === 'ทั้งหมด' ||
-          itemYearTag === categoryFilter ||
-          item.category === categoryFilter ||
-          toBuddhistYear(item.year) === toBuddhistYear(categoryFilter);
+    return articlesList.filter((item) => {
+      const matchSearch =
+        !search ||
+        item.title.toLowerCase().includes(search.toLowerCase()) ||
+        item.author.toLowerCase().includes(search.toLowerCase()) ||
+        item.category.toLowerCase().includes(search.toLowerCase());
 
-        const matchSearch =
-          !search ||
-          item.title.toLowerCase().includes(search.toLowerCase()) ||
-          item.author.toLowerCase().includes(search.toLowerCase()) ||
-          item.category.toLowerCase().includes(search.toLowerCase()) ||
-          itemYearTag.toLowerCase().includes(search.toLowerCase());
+      const matchStatus =
+        statusFilter === 'ทั้งหมด' || item.status === statusFilter;
 
-        const matchStatus =
-          statusFilter === 'ทั้งหมด' || item.status === statusFilter;
+      const matchCategory =
+        categoryFilter === 'ทั้งหมด' || item.category === categoryFilter;
 
-        return matchSearch && matchStatus && matchCategory;
-      })
-      .sort((a, b) => {
-        if (titleSort === 'asc') return a.title.localeCompare(b.title, 'th');
-        if (titleSort === 'desc') return b.title.localeCompare(a.title, 'th');
-        if (authorSort === 'asc') return a.author.localeCompare(b.author, 'th');
-        if (authorSort === 'desc')
-          return b.author.localeCompare(a.author, 'th');
-        if (viewsSort === 'most') return (b.views || 0) - (a.views || 0);
-        if (viewsSort === 'least') return (a.views || 0) - (b.views || 0);
-        if (dateSort === 'newest') return b.id.localeCompare(a.id);
-        if (dateSort === 'oldest') return a.id.localeCompare(b.id);
-        return 0;
-      });
-  }, [
-    articlesList,
-    search,
-    statusFilter,
-    categoryFilter,
-    titleSort,
-    authorSort,
-    viewsSort,
-    dateSort,
-  ]);
+      return matchSearch && matchStatus && matchCategory;
+    }).sort((a, b) => {
+      if (titleSort === 'asc') return a.title.localeCompare(b.title, 'th');
+      if (titleSort === 'desc') return b.title.localeCompare(a.title, 'th');
+      if (authorSort === 'asc') return a.author.localeCompare(b.author, 'th');
+      if (authorSort === 'desc') return b.author.localeCompare(a.author, 'th');
+      if (viewsSort === 'most') return (b.views || 0) - (a.views || 0);
+      if (viewsSort === 'least') return (a.views || 0) - (b.views || 0);
+      if (dateSort === 'newest') return b.id.localeCompare(a.id);
+      if (dateSort === 'oldest') return a.id.localeCompare(b.id);
+      return 0;
+    });
+  }, [articlesList, search, statusFilter, categoryFilter, titleSort, authorSort, viewsSort, dateSort]);
 
   const totalPages = Math.ceil(filtered.length / ITEMS_PER_PAGE);
   const paginatedArticles = useMemo(() => {
@@ -175,23 +103,11 @@ export function ArticlesPage() {
     setOpenDropdown((prev) => (prev === name ? null : name));
   };
 
-  const [deleteError, setDeleteError] = useState<string | null>(null);
-  const handleDeleteConfirm = async () => {
+  const handleDeleteConfirm = () => {
     if (!deleteTarget) return;
-    try {
-      await articlesService.delete(deleteTarget.id);
-      setArticlesList(articlesService.getAll());
-      setDeleteTarget(null);
-    } catch (cause) {
-      setDeleteError(
-        cause instanceof Error ? cause.message : 'Unable to delete article.',
-      );
-    }
-  };
-
-  const getArticleViewUrl = (item: BackofficeArticle) => {
-    if (item.url && item.url.startsWith('http')) return item.url;
-    return getPublicArticleUrl(item.slug || item.id);
+    articlesService.delete(deleteTarget.id);
+    setArticlesList(articlesService.getAll());
+    setDeleteTarget(null);
   };
 
   return (
@@ -204,16 +120,13 @@ export function ArticlesPage() {
       }}
       searchPlaceholder="ค้นหาบทความ, ชื่อผู้แต่ง..."
     >
-      {deleteError && (
-        <p role="alert" className="text-red-700">
-          {deleteError}
-        </p>
-      )}
       <div className="w-full flex flex-col gap-6" style={{ maxWidth: 1040 }}>
         {/* ── Page Title & Action Bar ── */}
         <div className="flex items-center justify-between flex-wrap gap-4">
           <div>
-            <h1 className="font-bold text-[#1A1C1C] text-[32px] md:text-[44px] leading-tight m-0 font-serif">
+            <h1
+              className="font-bold text-[#1A1C1C] text-[32px] md:text-[44px] leading-tight m-0 font-serif"
+            >
               All Articles
             </h1>
           </div>
@@ -245,10 +158,7 @@ export function ArticlesPage() {
                 onClick={() => toggleDropdown('category')}
                 className="flex items-center justify-between gap-2 bg-white px-3.5 py-1.5 rounded-[8px] cursor-pointer transition-colors shadow-xs"
                 style={{
-                  border:
-                    categoryFilter !== 'ทั้งหมด'
-                      ? '1.5px solid #DE5D8F'
-                      : '1.5px solid #DFDFE0',
+                  border: categoryFilter !== 'ทั้งหมด' ? '1.5px solid #DE5D8F' : '1.5px solid #DFDFE0',
                   minWidth: 110,
                   height: 38,
                 }}
@@ -259,22 +169,18 @@ export function ArticlesPage() {
                 <ChevronDown size={16} color="#1A1C1C" />
               </button>
               {openDropdown === 'category' && (
-                <div className="absolute left-0 top-full mt-1.5 bg-white rounded-[10px] border border-[#DFDFE0] shadow-lg py-1.5 z-30 min-w-[140px] max-h-[220px] overflow-y-auto">
+                <div
+                  className="absolute left-0 top-full mt-1.5 bg-white rounded-[10px] border border-[#DFDFE0] shadow-lg py-1.5 z-30 min-w-[140px] max-h-[220px] overflow-y-auto"
+                >
                   {categories.map((cat) => (
                     <button
                       key={cat}
                       type="button"
-                      onClick={() => {
-                        setCategoryFilter(cat);
-                        setOpenDropdown(null);
-                        setCurrentPage(1);
-                      }}
+                      onClick={() => { setCategoryFilter(cat); setOpenDropdown(null); setCurrentPage(1); }}
                       className="w-full text-left px-3.5 py-2 hover:bg-[#FCEFF4] text-[13px] text-[#1A1C1C] flex items-center justify-between border-none bg-transparent cursor-pointer font-serif"
                     >
                       <span>{cat}</span>
-                      {categoryFilter === cat && (
-                        <Check size={14} color="#DE5D8F" />
-                      )}
+                      {categoryFilter === cat && <Check size={14} color="#DE5D8F" />}
                     </button>
                   ))}
                 </div>
@@ -288,10 +194,7 @@ export function ArticlesPage() {
                 onClick={() => toggleDropdown('status')}
                 className="flex items-center justify-between gap-2 bg-white px-3.5 py-1.5 rounded-[8px] cursor-pointer transition-colors shadow-xs"
                 style={{
-                  border:
-                    statusFilter !== 'ทั้งหมด'
-                      ? '1.5px solid #DE5D8F'
-                      : '1.5px solid #DFDFE0',
+                  border: statusFilter !== 'ทั้งหมด' ? '1.5px solid #DE5D8F' : '1.5px solid #DFDFE0',
                   minWidth: 100,
                   height: 38,
                 }}
@@ -302,36 +205,22 @@ export function ArticlesPage() {
                 <ChevronDown size={16} color="#1A1C1C" />
               </button>
               {openDropdown === 'status' && (
-                <div className="absolute left-0 top-full mt-1.5 bg-white rounded-[10px] border border-[#DFDFE0] shadow-lg py-1.5 z-30 min-w-[130px]">
-                  {(['ทั้งหมด', 'เผยแพร่แล้ว', 'ร่างบทความ'] as const).map(
-                    (st) => (
-                      <button
-                        key={st}
-                        type="button"
-                        onClick={() => {
-                          setStatusFilter(st);
-                          setOpenDropdown(null);
-                          setCurrentPage(1);
-                        }}
-                        className="w-full text-left px-3.5 py-2 hover:bg-[#FCEFF4] text-[13px] text-[#1A1C1C] flex items-center justify-between border-none bg-transparent cursor-pointer font-serif"
-                      >
-                        <span
-                          className={
-                            st === 'เผยแพร่แล้ว'
-                              ? 'text-[#3D940B]'
-                              : st === 'ร่างบทความ'
-                                ? 'text-[#0165F8]'
-                                : ''
-                          }
-                        >
-                          {st}
-                        </span>
-                        {statusFilter === st && (
-                          <Check size={14} color="#DE5D8F" />
-                        )}
-                      </button>
-                    ),
-                  )}
+                <div
+                  className="absolute left-0 top-full mt-1.5 bg-white rounded-[10px] border border-[#DFDFE0] shadow-lg py-1.5 z-30 min-w-[130px]"
+                >
+                  {(['ทั้งหมด', 'เผยแพร่แล้ว', 'ร่างบทความ'] as const).map((st) => (
+                    <button
+                      key={st}
+                      type="button"
+                      onClick={() => { setStatusFilter(st); setOpenDropdown(null); setCurrentPage(1); }}
+                      className="w-full text-left px-3.5 py-2 hover:bg-[#FCEFF4] text-[13px] text-[#1A1C1C] flex items-center justify-between border-none bg-transparent cursor-pointer font-serif"
+                    >
+                      <span className={st === 'เผยแพร่แล้ว' ? 'text-[#3D940B]' : st === 'ร่างบทความ' ? 'text-[#0165F8]' : ''}>
+                        {st}
+                      </span>
+                      {statusFilter === st && <Check size={14} color="#DE5D8F" />}
+                    </button>
+                  ))}
                 </div>
               )}
             </div>
@@ -343,30 +232,23 @@ export function ArticlesPage() {
                 onClick={() => toggleDropdown('title')}
                 className="flex items-center justify-between gap-2 bg-white px-3.5 py-1.5 rounded-[8px] cursor-pointer transition-colors shadow-xs"
                 style={{
-                  border: titleSort
-                    ? '1.5px solid #DE5D8F'
-                    : '1.5px solid #DFDFE0',
+                  border: titleSort ? '1.5px solid #DE5D8F' : '1.5px solid #DFDFE0',
                   minWidth: 108,
                   height: 38,
                 }}
               >
                 <span className="font-bold text-[#1A1C1C] text-[14px] font-serif">
-                  {titleSort
-                    ? titleSort === 'asc'
-                      ? 'ชื่อ (A-Z)'
-                      : 'ชื่อ (Z-A)'
-                    : 'ชื่อบทความ'}
+                  {titleSort ? (titleSort === 'asc' ? 'ชื่อ (A-Z)' : 'ชื่อ (Z-A)') : 'ชื่อบทความ'}
                 </span>
                 <ChevronDown size={16} color="#1A1C1C" />
               </button>
               {openDropdown === 'title' && (
-                <div className="absolute left-0 top-full mt-1.5 bg-white rounded-[10px] border border-[#DFDFE0] shadow-lg py-1.5 z-30 min-w-[130px]">
+                <div
+                  className="absolute left-0 top-full mt-1.5 bg-white rounded-[10px] border border-[#DFDFE0] shadow-lg py-1.5 z-30 min-w-[130px]"
+                >
                   <button
                     type="button"
-                    onClick={() => {
-                      setTitleSort('asc');
-                      setOpenDropdown(null);
-                    }}
+                    onClick={() => { setTitleSort('asc'); setOpenDropdown(null); }}
                     className="w-full text-left px-3.5 py-2 hover:bg-[#FCEFF4] text-[13px] text-[#1A1C1C] flex items-center justify-between border-none bg-transparent cursor-pointer font-serif"
                   >
                     <span>เรียงจาก A-Z</span>
@@ -374,16 +256,11 @@ export function ArticlesPage() {
                   </button>
                   <button
                     type="button"
-                    onClick={() => {
-                      setTitleSort('desc');
-                      setOpenDropdown(null);
-                    }}
+                    onClick={() => { setTitleSort('desc'); setOpenDropdown(null); }}
                     className="w-full text-left px-3.5 py-2 hover:bg-[#FCEFF4] text-[13px] text-[#1A1C1C] flex items-center justify-between border-none bg-transparent cursor-pointer font-serif"
                   >
                     <span>เรียงจาก Z-A</span>
-                    {titleSort === 'desc' && (
-                      <Check size={14} color="#DE5D8F" />
-                    )}
+                    {titleSort === 'desc' && <Check size={14} color="#DE5D8F" />}
                   </button>
                 </div>
               )}
@@ -396,49 +273,35 @@ export function ArticlesPage() {
                 onClick={() => toggleDropdown('views')}
                 className="flex items-center justify-between gap-2 bg-white px-3.5 py-1.5 rounded-[8px] cursor-pointer transition-colors shadow-xs"
                 style={{
-                  border: viewsSort
-                    ? '1.5px solid #DE5D8F'
-                    : '1.5px solid #DFDFE0',
+                  border: viewsSort ? '1.5px solid #DE5D8F' : '1.5px solid #DFDFE0',
                   minWidth: 108,
                   height: 38,
                 }}
               >
                 <span className="font-bold text-[#1A1C1C] text-[14px] font-serif">
-                  {viewsSort
-                    ? viewsSort === 'most'
-                      ? 'ยอดชม (มากสุด)'
-                      : 'ยอดชม (น้อยสุด)'
-                    : 'ยอดเข้าชม'}
+                  {viewsSort ? (viewsSort === 'most' ? 'ยอดชม (มากสุด)' : 'ยอดชม (น้อยสุด)') : 'ยอดเข้าชม'}
                 </span>
                 <ChevronDown size={16} color="#1A1C1C" />
               </button>
               {openDropdown === 'views' && (
-                <div className="absolute left-0 top-full mt-1.5 bg-white rounded-[10px] border border-[#DFDFE0] shadow-lg py-1.5 z-30 min-w-[150px]">
+                <div
+                  className="absolute left-0 top-full mt-1.5 bg-white rounded-[10px] border border-[#DFDFE0] shadow-lg py-1.5 z-30 min-w-[150px]"
+                >
                   <button
                     type="button"
-                    onClick={() => {
-                      setViewsSort('most');
-                      setOpenDropdown(null);
-                    }}
+                    onClick={() => { setViewsSort('most'); setOpenDropdown(null); }}
                     className="w-full text-left px-3.5 py-2 hover:bg-[#FCEFF4] text-[13px] text-[#1A1C1C] flex items-center justify-between border-none bg-transparent cursor-pointer font-serif"
                   >
                     <span>ยอดเข้าชมมากสุด</span>
-                    {viewsSort === 'most' && (
-                      <Check size={14} color="#DE5D8F" />
-                    )}
+                    {viewsSort === 'most' && <Check size={14} color="#DE5D8F" />}
                   </button>
                   <button
                     type="button"
-                    onClick={() => {
-                      setViewsSort('least');
-                      setOpenDropdown(null);
-                    }}
+                    onClick={() => { setViewsSort('least'); setOpenDropdown(null); }}
                     className="w-full text-left px-3.5 py-2 hover:bg-[#FCEFF4] text-[13px] text-[#1A1C1C] flex items-center justify-between border-none bg-transparent cursor-pointer font-serif"
                   >
                     <span>ยอดเข้าชมน้อยสุด</span>
-                    {viewsSort === 'least' && (
-                      <Check size={14} color="#DE5D8F" />
-                    )}
+                    {viewsSort === 'least' && <Check size={14} color="#DE5D8F" />}
                   </button>
                 </div>
               )}
@@ -446,12 +309,7 @@ export function ArticlesPage() {
           </div>
 
           {/* ล้างตัวกรอง */}
-          {(categoryFilter !== 'ทั้งหมด' ||
-            statusFilter !== 'ทั้งหมด' ||
-            titleSort ||
-            authorSort ||
-            viewsSort ||
-            search) && (
+          {(categoryFilter !== 'ทั้งหมด' || statusFilter !== 'ทั้งหมด' || titleSort || authorSort || viewsSort || search) && (
             <button
               type="button"
               onClick={handleClearFilters}
@@ -463,12 +321,11 @@ export function ArticlesPage() {
         </div>
 
         {/* ── Table Card ── */}
-        <div className="bg-white rounded-[16px] border border-[#DFDFE0] overflow-hidden shadow-xs relative">
+        <div
+          className="bg-white rounded-[16px] border border-[#DFDFE0] overflow-hidden shadow-xs relative"
+        >
           <div className="overflow-x-auto">
-            <table
-              className="w-full text-left border-collapse"
-              style={{ minWidth: 880 }}
-            >
+            <table className="w-full text-left border-collapse" style={{ minWidth: 880 }}>
               <thead>
                 <tr
                   style={{
@@ -500,15 +357,7 @@ export function ArticlesPage() {
                 </tr>
               </thead>
               <tbody>
-                {isLoading ? (
-                  Array.from({ length: 5 }).map((_, idx) => (
-                    <tr key={`sk-${idx}`} className="animate-pulse">
-                      <td colSpan={7} className="py-4 px-6">
-                        <div className="h-5 bg-gray-100 rounded w-full" />
-                      </td>
-                    </tr>
-                  ))
-                ) : paginatedArticles.length > 0 ? (
+                {paginatedArticles.length > 0 ? (
                   paginatedArticles.map((item, idx) => (
                     <tr
                       key={item.id}
@@ -518,11 +367,7 @@ export function ArticlesPage() {
                       <td className="py-3 px-6">
                         <div className="flex items-center gap-3">
                           <img
-                            src={
-                              item.coverImage ||
-                              item.imageUrl ||
-                              articleThumbFallback
-                            }
+                            src={item.coverImage || item.imageUrl || articleThumbFallback}
                             alt="thumbnail"
                             className="w-10 h-10 rounded-[6px] object-cover shrink-0 shadow-xs bg-gray-100 border border-gray-100"
                             onError={(e) => {
@@ -530,9 +375,7 @@ export function ArticlesPage() {
                             }}
                           />
                           <span
-                            onClick={() =>
-                              navigate(`/aksornsara/create?id=${item.id}`)
-                            }
+                            onClick={() => navigate(`/aksornsara/create?id=${item.id}`)}
                             className="font-bold text-[#1A1C1C] hover:text-[#DE5D8F] cursor-pointer transition-colors font-serif text-[15px] leading-[20px] line-clamp-2"
                             title={item.title}
                           >
@@ -552,11 +395,9 @@ export function ArticlesPage() {
                       <td className="py-3 px-4">
                         <span
                           className="inline-block px-2.5 py-1 rounded-[6px] font-sans font-normal text-[12px] text-[#DE5D8F] bg-[#FCEFF4] whitespace-nowrap"
-                          style={{
-                            fontFamily: "'Inter', 'Noto Sans Thai', sans-serif",
-                          }}
+                          style={{ fontFamily: "'Inter', 'Noto Sans Thai', sans-serif" }}
                         >
-                          {formatYearTag(item.year, item.date || item.publishedAt)}
+                          {item.category?.replace(/^ปี\s*/, '')}
                         </span>
                       </td>
 
@@ -593,18 +434,19 @@ export function ArticlesPage() {
                           {/* Edit button */}
                           <button
                             type="button"
-                            onClick={() =>
-                              navigate(`/aksornsara/create?id=${item.id}`)
-                            }
+                            onClick={() => navigate(`/aksornsara/create?id=${item.id}`)}
                             className="p-1.5 rounded-[6px] hover:bg-[#FCEFF4] text-gray-500 hover:text-[#DE5D8F] transition-colors border-none bg-transparent cursor-pointer"
                             title="แก้ไขบทความ"
                           >
                             <PenSquare size={16} />
                           </button>
 
-                          {/* View button (TAX-008: dynamic frontend link) */}
+                          {/* View button */}
                           <a
-                            href={getArticleViewUrl(item)}
+                            href={
+                              item.url ||
+                              `http://localhost:4200/articles/${item.id}`
+                            }
                             target="_blank"
                             rel="noopener noreferrer"
                             className="p-1.5 rounded-[6px] hover:bg-gray-100 text-gray-500 hover:text-black transition-colors"
@@ -626,31 +468,10 @@ export function ArticlesPage() {
                       </td>
                     </tr>
                   ))
-                ) : loadError ? (
-                  <tr>
-                    <td colSpan={7} className="py-14 px-6 text-center font-serif">
-                      <p className="text-[#404041] font-bold text-[17px] m-0">
-                        ไม่สามารถโหลดข้อมูลบทความจากระบบได้ในขณะนี้
-                      </p>
-                      <p className="text-[#6D6D6D] text-[14px] mt-1 mb-4">
-                        กรุณาตรวจสอบการเชื่อมต่อ Backend แล้วลองใหม่อีกครั้ง
-                      </p>
-                      <button
-                        type="button"
-                        onClick={() => void articlesService.syncWithApi(true)}
-                        className="px-5 py-2 rounded-full bg-[#E992B4] hover:bg-[#DE5D8F] text-white font-bold text-[14px] border-none cursor-pointer transition-colors shadow-xs"
-                      >
-                        ลองใหม่อีกครั้ง
-                      </button>
-                    </td>
-                  </tr>
                 ) : (
                   <tr>
-                    <td
-                      colSpan={7}
-                      className="py-12 text-center text-[#6D6D6D] font-serif text-[16px]"
-                    >
-                      ไม่พบบทความ
+                    <td colSpan={7} className="py-12 text-center text-gray-400 font-serif text-[16px]">
+                      ไม่พบบทความที่ค้นหา
                     </td>
                   </tr>
                 )}
@@ -660,19 +481,55 @@ export function ArticlesPage() {
         </div>
 
         {/* ── Table Footer & Pagination Bar ── */}
-        <div className="bg-white rounded-[16px] border border-[#DFDFE0] py-3.5 px-6 flex flex-wrap justify-between items-center shadow-xs gap-4">
+        <div
+          className="bg-white rounded-[16px] border border-[#DFDFE0] py-3.5 px-6 flex flex-wrap justify-between items-center shadow-xs gap-4"
+        >
           <span className="text-[#6D6D6D] text-[14px] font-bold font-serif">
-            แสดงทั้งหมด {filtered.length} บทความ (หน้า {currentPage} จาก{' '}
-            {Math.max(1, totalPages)})
+            แสดงทั้งหมด {filtered.length} บทความ (หน้า {currentPage} จาก {Math.max(1, totalPages)})
           </span>
 
           {totalPages > 1 && (
-            <Pagination
-              currentPage={currentPage}
-              totalPages={totalPages}
-              onPageChange={setCurrentPage}
-              className="w-auto mt-0"
-            />
+            <div className="flex items-center gap-1.5">
+              <button
+                type="button"
+                onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
+                disabled={currentPage === 1}
+                className="w-8 h-8 rounded-[6px] border border-[#DFDFE0] flex items-center justify-center text-gray-600 hover:bg-gray-50 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer bg-white"
+              >
+                <ChevronLeft size={16} />
+              </button>
+
+              {Array.from({ length: Math.min(5, totalPages) }, (_, i) => {
+                let p = i + 1;
+                if (totalPages > 5 && currentPage > 3) {
+                  p = currentPage - 2 + i;
+                  if (p > totalPages) p = totalPages - 4 + i;
+                }
+                return (
+                  <button
+                    key={p}
+                    type="button"
+                    onClick={() => setCurrentPage(p)}
+                    className={`w-8 h-8 rounded-[6px] font-serif font-bold text-[13px] border cursor-pointer transition-colors ${
+                      currentPage === p
+                        ? 'bg-[#E992B4] text-white border-[#E992B4]'
+                        : 'bg-white text-gray-700 border-[#DFDFE0] hover:bg-gray-50'
+                    }`}
+                  >
+                    {p}
+                  </button>
+                );
+              })}
+
+              <button
+                type="button"
+                onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
+                disabled={currentPage === totalPages}
+                className="w-8 h-8 rounded-[6px] border border-[#DFDFE0] flex items-center justify-center text-gray-600 hover:bg-gray-50 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer bg-white"
+              >
+                <ChevronRight size={16} />
+              </button>
+            </div>
           )}
         </div>
       </div>
@@ -696,8 +553,7 @@ export function ArticlesPage() {
                 ยืนยันการลบบทความ ?
               </h3>
               <p className="text-gray-500 font-serif text-[14px] m-0">
-                คุณแน่ใจหรือไม่ว่าต้องการลบบทความ "{deleteTarget.title}"
-                การดำเนินการนี้ไม่สามารถย้อนกลับได้
+                คุณแน่ใจหรือไม่ว่าต้องการลบบทความ "{deleteTarget.title}" การดำเนินการนี้ไม่สามารถย้อนกลับได้
               </p>
             </div>
 

@@ -3,9 +3,11 @@ import { Footer } from '../../../components/Footer/index.js';
 
 export default function ArticleDetailPage() {
   return (
-    <div className="bg-white min-h-screen flex flex-col justify-between">
-      <ArticleDetailSection />
+    <>
+      <div className="bg-white min-h-screen">
+        <ArticleDetailSection />
+      </div>
       <Footer />
-    </div>
+    </>
   );
 }

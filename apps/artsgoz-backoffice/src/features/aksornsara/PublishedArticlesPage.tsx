@@ -4,14 +4,12 @@ import {
   Search,
   Download,
   SlidersHorizontal,
+  ChevronLeft,
+  ChevronRight,
   X,
-  ExternalLink,
-  PenSquare,
 } from 'lucide-react';
-import { Pagination } from '@artsgoz/design-system';
 import { AksornsaraLayout } from './AksornsaraLayout';
 import { articlesService } from './services/articlesService';
-import { getPublicArticleUrl } from './services/apiClient';
 import articleThumbFallback from '../../assets/article_thumb.png';
 
 interface RadioOptionProps {
@@ -70,46 +68,15 @@ function formatThaiShortDate(dateStr?: string): string {
   return `${day} ${month} ${year}`;
 }
 
-const toBuddhistYear = (yearStr?: string | number): string => {
-  if (!yearStr) return '';
-  const str = String(yearStr).trim();
-  let candidate = str;
-  if (str.includes('/')) {
-    const parts = str.split('/');
-    candidate = parts[parts.length - 1];
-  }
-  const match = candidate.match(/\d+/);
-  if (!match) return '';
-  const num = parseInt(match[0], 10);
-  if (isNaN(num)) return '';
-  if (num >= 2500) return String(num);
-  if (num >= 2000 && num < 2100) return String(num + 543);
-  if (num < 100) {
-    return num > 40 ? String(2500 + num) : String(2000 + num + 543);
-  }
-  return String(num);
-};
-
-const formatYearTag = (year?: string | number, fallbackDate?: string): string => {
-  if (year) {
-    const be = toBuddhistYear(year);
-    if (be) return `ปี ${be}`;
-  }
-  if (fallbackDate) {
-    const be = toBuddhistYear(fallbackDate);
-    if (be) return `ปี ${be}`;
-  }
-  return 'ปี 2569';
-};
-
 const CATEGORY_OPTIONS = [
   'ทั้งหมด',
-  'ปี 2569',
-  'ปี 2568',
-  'ปี 2567',
-  'ปี 2566',
-  'ปี 2565',
-  'ปี 2564',
+  'ศิลปะ',
+  'วรรณกรรม',
+  'ภาษา',
+  'วัฒนธรรม',
+  'ปรัชญา',
+  'วิจารณ์',
+  'ทั่วไป',
 ];
 
 const SORT_OPTIONS: { id: string; label: string }[] = [
@@ -164,28 +131,28 @@ export function PublishedArticlesPage() {
   // Combined search term
   const effectiveSearch = (localSearch || topSearch).trim().toLowerCase();
 
-  const displayCategory = (art: { year?: string; date?: string; publishedAt?: string }) => {
-    return formatYearTag(art.year, art.date || art.publishedAt);
+  const displayCategory = (cat?: string) => {
+    if (!cat) return 'ทั่วไป';
+    return cat.replace(/^ปี\s*/, '');
   };
 
   // Filter & Sort
   const filtered = useMemo(() => {
     return articlesList
       .filter((article) => {
-        // Category check (Year)
-        const yearTag = displayCategory(article);
+        // Category check
+        const cleanCat = displayCategory(article.category);
         const matchesCategory =
           selectedCategory === 'ทั้งหมด' ||
-          yearTag === selectedCategory ||
-          article.category === selectedCategory ||
-          toBuddhistYear(article.year) === toBuddhistYear(selectedCategory);
+          cleanCat === selectedCategory ||
+          article.category === selectedCategory;
 
         // Search check
         const matchesSearch =
           !effectiveSearch ||
           article.title.toLowerCase().includes(effectiveSearch) ||
           article.author.toLowerCase().includes(effectiveSearch) ||
-          yearTag.toLowerCase().includes(effectiveSearch);
+          cleanCat.toLowerCase().includes(effectiveSearch);
 
         return matchesCategory && matchesSearch;
       })
@@ -627,7 +594,7 @@ export function PublishedArticlesPage() {
                           color: '#1A1C1C',
                         }}
                       >
-                        {displayCategory(article)}
+                        {displayCategory(article.category)}
                       </td>
 
                       {/* Status */}
@@ -638,15 +605,10 @@ export function PublishedArticlesPage() {
                           fontWeight: 400,
                           fontSize: 18,
                           lineHeight: '24px',
-                          color:
-                            article.publishedAt && new Date(article.publishedAt).getTime() > Date.now()
-                              ? '#D97706'
-                              : '#64A93C',
+                          color: '#64A93C',
                         }}
                       >
-                        {article.publishedAt && new Date(article.publishedAt).getTime() > Date.now()
-                          ? 'ตั้งเวลาเผยแพร่'
-                          : article.status || 'เผยแพร่แล้ว'}
+                        {article.status || 'เผยแพร่แล้ว'}
                       </td>
 
                       {/* Date */}
@@ -663,7 +625,7 @@ export function PublishedArticlesPage() {
                         {formatThaiShortDate(article.publishedAt || article.date)}
                       </td>
 
-                      {/* Views & Live Link */}
+                      {/* Views */}
                       <td
                         className="px-6 py-2 text-center"
                         style={{
@@ -674,30 +636,7 @@ export function PublishedArticlesPage() {
                           color: '#1A1C1C',
                         }}
                       >
-                        <div className="flex items-center justify-center gap-2">
-                          <span>{(article.views ?? 0).toLocaleString()}</span>
-                          <button
-                            type="button"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              navigate(`/aksornsara/create?id=${article.id}`);
-                            }}
-                            className="p-1 rounded hover:bg-[#FCEFF4] text-gray-500 hover:text-[#DE5D8F] transition-colors border-none bg-transparent cursor-pointer shrink-0"
-                            title="แก้ไขบทความ"
-                          >
-                            <PenSquare size={16} />
-                          </button>
-                          <a
-                            href={getPublicArticleUrl(article.slug || article.id)}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            onClick={(e) => e.stopPropagation()}
-                            className="p-1 rounded hover:bg-[#FCEFF4] text-[#DE5D8F] transition-colors shrink-0 inline-flex items-center"
-                            title="เปิดดูบทความบนหน้าบ้าน"
-                          >
-                            <ExternalLink size={16} />
-                          </a>
-                        </div>
+                        {(article.views ?? 0).toLocaleString()}
                       </td>
                     </tr>
                   ))
@@ -725,22 +664,58 @@ export function PublishedArticlesPage() {
         <div
           className="w-full bg-white flex items-center justify-between gap-4 flex-wrap"
           style={{
-            minHeight: 57,
+            height: 57,
             borderRadius: 8,
             border: '1px solid #D9E3F4',
             boxShadow: '0px 4px 4px rgba(0, 0, 0, 0.25)',
-            padding: '12px 24px',
+            padding: '16px 24px',
           }}
         >
           {/* Pagination buttons */}
-          <div className="flex items-center">
+          <div className="flex items-center gap-1.5">
             {totalPages > 1 && (
-              <Pagination
-                currentPage={currentPage}
-                totalPages={totalPages}
-                onPageChange={setCurrentPage}
-                className="w-auto mt-0"
-              />
+              <>
+                <button
+                  type="button"
+                  onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
+                  disabled={currentPage === 1}
+                  className="w-8 h-8 rounded-[6px] border border-[#DFDFE0] flex items-center justify-center text-gray-600 hover:bg-gray-50 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer bg-white"
+                >
+                  <ChevronLeft size={16} />
+                </button>
+
+                {Array.from({ length: Math.min(5, totalPages) }, (_, i) => {
+                  let p = i + 1;
+                  if (totalPages > 5 && currentPage > 3) {
+                    p = currentPage - 2 + i;
+                    if (p > totalPages) p = totalPages - 4 + i;
+                  }
+                  return (
+                    <button
+                      key={p}
+                      type="button"
+                      onClick={() => setCurrentPage(p)}
+                      className={`w-8 h-8 rounded-[6px] font-bold text-[14px] border cursor-pointer transition-colors ${
+                        currentPage === p
+                          ? 'bg-[#E992B4] text-white border-[#E992B4]'
+                          : 'bg-white text-gray-700 border-[#DFDFE0] hover:bg-gray-50'
+                      }`}
+                      style={{ fontFamily: 'ChulaCharasNew, sans-serif' }}
+                    >
+                      {p}
+                    </button>
+                  );
+                })}
+
+                <button
+                  type="button"
+                  onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
+                  disabled={currentPage === totalPages}
+                  className="w-8 h-8 rounded-[6px] border border-[#DFDFE0] flex items-center justify-center text-gray-600 hover:bg-gray-50 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer bg-white"
+                >
+                  <ChevronRight size={16} />
+                </button>
+              </>
             )}
           </div>
 

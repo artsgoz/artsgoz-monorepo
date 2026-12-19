@@ -4,7 +4,6 @@
   "private": true,
   "dependencies": {
     "@artsgoz/design-system": "workspace:*",
-    "@artsgoz/yellow-card-shared": "workspace:*",
-    "firebase": "^13.1.0"
+    "@artsgoz/yellow-card-shared": "workspace:*"
   }
 }

@@ -42,10 +42,6 @@ export interface AgendaData {
   nextMonth: () => void;
   /** Set selected date */
   setSelectedDate: (date: number) => void;
-  /** Jump to any year/month/day */
-  selectFullDate: (year: number, month: number, day: number) => void;
-  /** Jump back to today */
-  goToToday: () => void;
   /** Currently selected date number */
   selectedDate: number;
   /** Get ISO date key for a given day number in displayed month */
@@ -68,9 +64,6 @@ export function buildAgendaData(
   prevMonth?: () => void,
   nextMonth?: () => void,
   setSelectedDate?: (d: number) => void,
-  selectFullDate?: (y: number, m: number, d: number) => void,
-  goToToday?: () => void,
-  customEventsByDateKey?: Record<string, CalendarEvent[]> | null,
 ): AgendaData {
   const now = new Date();
   const todayDate = now.getDate();
@@ -79,10 +72,7 @@ export function buildAgendaData(
   const todayDow = now.getDay();
 
   const calendarDays = buildCalendarDays(displayYear, displayMonth);
-  const eventsByDateKey =
-    customEventsByDateKey && Object.keys(customEventsByDateKey).length > 0
-      ? customEventsByDateKey
-      : getMockEvents(now);
+  const eventsByDateKey = getMockEvents(now);
 
   const getDateKey = (day: number) => {
     const m = String(displayMonth).padStart(2, '0');
@@ -140,8 +130,6 @@ export function buildAgendaData(
     prevMonth: prevMonth ?? (() => undefined),
     nextMonth: nextMonth ?? (() => undefined),
     setSelectedDate: setSelectedDate ?? (() => undefined),
-    selectFullDate: selectFullDate ?? (() => undefined),
-    goToToday: goToToday ?? (() => undefined),
     selectedDate,
     getDateKey,
   };

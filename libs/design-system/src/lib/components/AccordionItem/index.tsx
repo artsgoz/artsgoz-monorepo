@@ -25,7 +25,7 @@ export function AccordionItem({
   alignItems = 'center',
   className = 'py-1',
   buttonClassName = 'py-5',
-  titleClassName = 'text-[20px] md:text-[24px] leading-normal',
+  titleClassName = 'text-[20px] md:text-[24px] leading-none',
   contentClassName = 'pb-6 pt-2',
 }: AccordionItemProps) {
   const alignClass = alignItems === 'center' ? 'items-center' : 'items-start';
@@ -36,7 +36,7 @@ export function AccordionItem({
         onClick={onToggle}
         className={`w-full flex justify-between ${alignClass} cursor-pointer bg-transparent text-[#404041] hover:text-[#DE5D8F] transition-colors duration-200 text-left focus:outline-none group border-none ${buttonClassName}`}
       >
-        <span className={`font-bold font-serif leading-normal py-0.5 transition-colors duration-200 group-hover:text-[#DE5D8F] ${titleClassName}`}>
+        <span className={`font-bold font-serif leading-tight transition-colors duration-200 group-hover:text-[#DE5D8F] ${titleClassName}`}>
           {title}
         </span>
 

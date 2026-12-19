@@ -1,773 +1,561 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useState } from 'react';
 import { useNavigate } from 'react-router';
-import { API_BASE_URL, auth, backendRequest } from '@base-components';
 import {
   Download,
   TrendingUp,
-  Eye,
-  List,
+  BookOpen,
   FileText,
+  Share2,
+  Users,
+  Pin,
   MessageSquare,
-  Upload,
   MoreHorizontal,
-  AlertCircle,
+  ChevronRight,
 } from 'lucide-react';
 import { GozAdminLayout } from './GozAdminLayout';
-import {
-  aksornsaraApi,
-  type DashboardStatsDto,
-  type MonthlyTrendDto,
-  type TopArticleDto,
-} from '../aksornsara/services/apiClient';
 import articleThumb from '../../assets/article_thumb.png';
 
-interface GozOverviewResponse {
-  total_users: number;
-  total_professors: number;
-  total_documents: number;
-  total_clubs: number;
-  total_faqs: number;
-  total_internships: number;
-  pending_reviews: number;
-  approved_reviews: number;
-  pending_contacts: number;
-  published_articles: number;
-  total_article_views: number;
-  recent_audit_logs?: {
-    id: string;
-    actor_name: string;
-    action: string;
-    detail: string;
-    entity_type: string;
-    created_at: string;
-  }[];
-  top_articles?: {
-    id: string;
-    title: string;
-    status: string;
-    views: number;
-    created_at: string;
-  }[];
-  monthly_activity?: {
-    month: string;
-    count: number;
-  }[];
-}
-
-interface RecentActivityItem {
-  id: string;
-  type: 'publish' | 'comment';
+interface ActivityItem {
+  id: number;
+  type: 'pin' | 'comment';
   title: string;
   subtitle: string;
   timestamp: string;
 }
 
-interface CategorySummary {
+const RECENT_ACTIVITIES: ActivityItem[] = [
+  {
+    id: 1,
+    type: 'pin',
+    title: '10 วิธีเตรียมตัวสอบฉบับคนเวลาน้อย',
+    subtitle: 'text text mocked',
+    timestamp: '2 ชั่วโมงที่แล้ว',
+  },
+  {
+    id: 2,
+    type: 'comment',
+    title: 'ความคิดเห็นใหม่ในบทความ...',
+    subtitle: 'text text mocked',
+    timestamp: '4 ชั่วโมงที่แล้ว',
+  },
+  {
+    id: 3,
+    type: 'comment',
+    title: 'ความคิดเห็นใหม่ในบทความ...',
+    subtitle: 'โดย สมชาย ใจดี',
+    timestamp: 'เมื่อวานนี้',
+  },
+];
+
+interface PopularArticle {
   id: number;
-  name: string;
-  article_count?: number;
+  title: string;
+  dateText: string;
+  status: string;
+  views: string;
 }
 
-function formatCompactCount(value?: number | null): string {
-  const safe = Number(value ?? 0);
-  if (!Number.isFinite(safe)) return '0';
-  if (safe >= 1_000_000) return `${(safe / 1_000_000).toFixed(1)}M`;
-  if (safe >= 1_000) return `${(safe / 1_000).toFixed(1)}k`;
-  return safe.toLocaleString('th-TH');
-}
+const POPULAR_ARTICLES: PopularArticle[] = [
+  {
+    id: 1,
+    title: '10 Ways to Graduate in 2025',
+    dateText: 'เขียนเมื่อ 2 วันที่แล้ว',
+    status: 'เผยแพร่แล้ว',
+    views: '12,402',
+  },
+  {
+    id: 2,
+    title: 'The Rise of Alpha Generation',
+    dateText: 'เขียนเมื่อ 5 วันที่แล้ว',
+    status: 'เผยแพร่แล้ว',
+    views: '8,950',
+  },
+  {
+    id: 3,
+    title: 'The Rise of Alpha Generation',
+    dateText: 'เขียนเมื่อ 5 วันที่แล้ว',
+    status: 'เผยแพร่แล้ว',
+    views: '8,950',
+  },
+  {
+    id: 4,
+    title: 'The Rise of Alpha Generation',
+    dateText: 'เขียนเมื่อ 5 วันที่แล้ว',
+    status: 'เผยแพร่แล้ว',
+    views: '8,950',
+  },
+  {
+    id: 5,
+    title: 'The Rise of Alpha Generation',
+    dateText: 'เขียนเมื่อ 5 วันที่แล้ว',
+    status: 'เผยแพร่แล้ว',
+    views: '8,950',
+  },
+];
 
-function formatRelativeThaiDate(iso?: string | null): string {
-  if (!iso) return '—';
-  const date = new Date(iso);
-  if (Number.isNaN(date.getTime())) return '—';
-  const diffMs = Date.now() - date.getTime();
-  const diffHours = Math.floor(diffMs / (1000 * 60 * 60));
-  if (diffHours < 1) return 'เมื่อสักครู่';
-  if (diffHours < 24) return `${diffHours} ชั่วโมงที่แล้ว`;
-  const diffDays = Math.floor(diffHours / 24);
-  if (diffDays === 1) return 'เมื่อวานนี้';
-  if (diffDays < 30) return `${diffDays} วันที่แล้ว`;
-  return date.toLocaleDateString('th-TH', {
-    day: 'numeric',
-    month: 'short',
-    year: '2-digit',
-  });
-}
+// Interactive monthly traffic chart data points
+const TRAFFIC_DATA = [
+  { month: 'JAN', value: 35, x: 50, y: 140 },
+  { month: 'FEB', value: 58, x: 130, y: 95 },
+  { month: 'MAR', value: 42, x: 210, y: 125 },
+  { month: 'APR', value: 75, x: 290, y: 60 },
+  { month: 'MAY', value: 65, x: 370, y: 80 },
+  { month: 'JUN', value: 92, x: 450, y: 30 },
+];
 
 export function AdminDashboardPage() {
   const navigate = useNavigate();
   const [search, setSearch] = useState('');
   const [hoveredIndex, setHoveredIndex] = useState<number | null>(null);
-  const [exporting, setExporting] = useState(false);
 
-  const [loading, setLoading] = useState(true);
-  const [apiConnected, setApiConnected] = useState<boolean | null>(null);
-  const [errorMessage, setErrorMessage] = useState<string | null>(null);
-
-  const [overview, setOverview] = useState<GozOverviewResponse | null>(null);
-  const [stats, setStats] = useState<DashboardStatsDto | null>(null);
-  const [trends, setTrends] = useState<MonthlyTrendDto[]>([]);
-  const [topArticles, setTopArticles] = useState<TopArticleDto[]>([]);
-  const [categories, setCategories] = useState<CategorySummary[]>([]);
-  const [activities, setActivities] = useState<RecentActivityItem[]>([]);
-
-  useEffect(() => {
-    let active = true;
-
-    Promise.allSettled([
-      backendRequest<{ success: boolean; data: GozOverviewResponse }>(
-        '/admin/goz-overview',
-        {},
-        true,
-      ),
-      aksornsaraApi.getDashboardStats(),
-      aksornsaraApi.getMonthlyTrends(),
-      aksornsaraApi.getTopArticles(5),
-      aksornsaraApi.getCategories(),
-    ])
-      .then(([gozRes, statsRes, trendsRes, topArticlesRes, categoriesRes]) => {
-        if (!active) return;
-
-        let anySucceeded = false;
-        const errors: string[] = [];
-
-        let loadedOverview: GozOverviewResponse | null = null;
-        if (gozRes.status === 'fulfilled' && gozRes.value?.data) {
-          loadedOverview = gozRes.value.data;
-          setOverview(loadedOverview);
-          anySucceeded = true;
-        } else if (gozRes.status === 'rejected') {
-          errors.push(
-            gozRes.reason instanceof Error
-              ? gozRes.reason.message
-              : 'โหลดภาพรวมระบบ ก.อศ. ไม่สำเร็จ',
-          );
-        }
-
-        if (statsRes.status === 'fulfilled' && statsRes.value?.data) {
-          setStats(statsRes.value.data);
-          anySucceeded = true;
-        }
-
-        if (
-          trendsRes.status === 'fulfilled' &&
-          Array.isArray(trendsRes.value?.data) &&
-          trendsRes.value.data.length > 0
-        ) {
-          setTrends(
-            trendsRes.value.data.map((m) => ({
-              month: m.month,
-              label: m.label || m.month,
-              views: Number(m.views ?? m.visits ?? 0),
-            })),
-          );
-          anySucceeded = true;
-        } else if (loadedOverview?.monthly_activity?.length) {
-          setTrends(
-            loadedOverview.monthly_activity.map((m) => ({
-              month: m.month,
-              label: m.month,
-              views: Number(m.count ?? 0),
-            })),
-          );
-        }
-
-        if (
-          topArticlesRes.status === 'fulfilled' &&
-          Array.isArray(topArticlesRes.value?.data) &&
-          topArticlesRes.value.data.length > 0
-        ) {
-          setTopArticles(
-            topArticlesRes.value.data.map((a) => ({
-              ...a,
-              view_count: Number(a.view_count ?? a.views ?? a.views_count ?? 0),
-            })),
-          );
-          anySucceeded = true;
-        } else if (loadedOverview?.top_articles?.length) {
-          setTopArticles(
-            loadedOverview.top_articles.map((a, idx) => ({
-              id: a.id || idx + 1,
-              title: a.title,
-              slug: a.id,
-              view_count: Number(a.views ?? 0),
-              published_at: a.created_at,
-            })),
-          );
-        }
-
-        if (
-          categoriesRes.status === 'fulfilled' &&
-          Array.isArray(categoriesRes.value?.data)
-        ) {
-          const sortedCats = [...categoriesRes.value.data].sort(
-            (a, b) => (b.article_count ?? 0) - (a.article_count ?? 0),
-          );
-          setCategories(sortedCats);
-          anySucceeded = true;
-        }
-
-        if (loadedOverview?.recent_audit_logs?.length) {
-          setActivities(
-            loadedOverview.recent_audit_logs.slice(0, 5).map((log) => ({
-              id: log.id,
-              type: log.entity_type === 'article' ? 'publish' : 'comment',
-              title: log.detail ? `${log.action}: ${log.detail}` : log.action,
-              subtitle: `โดย ${log.actor_name}`,
-              timestamp: formatRelativeThaiDate(log.created_at),
-            })),
-          );
-        }
-
-        setApiConnected(anySucceeded);
-        if (!anySucceeded && errors.length > 0) {
-          setErrorMessage(errors[0]);
-        }
-      })
-      .finally(() => {
-        if (active) setLoading(false);
-      });
-
-    return () => {
-      active = false;
-    };
-  }, []);
-
-  const filteredTopArticles = useMemo(() => {
-    const q = search.trim().toLowerCase();
-    if (!q) return topArticles;
-    return topArticles.filter((a) => (a.title ?? '').toLowerCase().includes(q));
-  }, [topArticles, search]);
-
-  const filteredActivities = useMemo(() => {
-    const q = search.trim().toLowerCase();
-    if (!q) return activities;
-    return activities.filter(
-      (a) =>
-        a.title.toLowerCase().includes(q) ||
-        a.subtitle.toLowerCase().includes(q),
-    );
-  }, [activities, search]);
-
-  const chartPoints = useMemo(() => {
-    const displayMonths =
-      trends.length > 0
-        ? trends.slice(-6)
-        : [
-            { month: '01', label: 'JAN', views: 0 },
-            { month: '02', label: 'FEB', views: 0 },
-            { month: '03', label: 'MAR', views: 0 },
-            { month: '04', label: 'APR', views: 0 },
-            { month: '05', label: 'MAY', views: 0 },
-            { month: '06', label: 'JUN', views: 0 },
-          ];
-    const maxViews = Math.max(
-      ...displayMonths.map((m) => Number(m.views ?? m.visits ?? 0)),
-      1,
-    );
-    const count = displayMonths.length;
-    return displayMonths.map((item, idx) => {
-      const views = Number(item.views ?? item.visits ?? 0);
-      const x = count === 1 ? 250 : 40 + (idx * 420) / (count - 1);
-      const y = views === 0 ? 155 : 150 - Math.round((views / maxViews) * 120);
-      return {
-        label: item.label || item.month,
-        views,
-        x,
-        y,
-      };
-    });
-  }, [trends]);
-
-  const polylineStr = chartPoints.map((p) => `${p.x},${p.y}`).join(' ');
-  const polygonStr =
-    chartPoints.length > 0
-      ? `${polylineStr} ${chartPoints[chartPoints.length - 1].x},165 ${chartPoints[0].x},165`
-      : '';
-
-  const totalViews =
-    overview?.total_article_views ?? stats?.total_views ?? null;
-  const publishedArticles =
-    overview?.published_articles ?? stats?.published_articles ?? null;
-  const pendingCount =
-    overview != null
-      ? Number(overview.pending_reviews ?? 0) +
-        Number(overview.pending_contacts ?? 0)
-      : stats?.pending_comments ?? null;
-
-  const handleExportCsv = async () => {
-    setExporting(true);
-    try {
-      if (API_BASE_URL && auth.currentUser) {
-        const token = await auth.currentUser.getIdToken();
-        const res = await fetch(`${API_BASE_URL}/admin/goz-overview/export`, {
-          headers: { Authorization: `Bearer ${token}` },
-        });
-        if (res.ok) {
-          const blob = await res.blob();
-          const url = URL.createObjectURL(blob);
-          const link = document.createElement('a');
-          link.href = url;
-          link.download = `goz-dashboard-${new Date().toISOString().slice(0, 10)}.csv`;
-          link.click();
-          URL.revokeObjectURL(url);
-          return;
-        }
-      }
-    } catch {
-      // Fallback to client CSV below
-    } finally {
-      setExporting(false);
-    }
-
-    const rows = [
-      ['Metric', 'Value'],
-      ['Total Views', String(totalViews ?? 0)],
-      ['Published Articles', String(publishedArticles ?? 0)],
-      ['Pending Reviews', String(overview?.pending_reviews ?? 0)],
-      ['Pending Contacts', String(overview?.pending_contacts ?? 0)],
-      ['Total Users', String(overview?.total_users ?? 0)],
-      ['Total Professors', String(overview?.total_professors ?? 0)],
-    ];
-    const csv = '\uFEFF' + rows.map((r) => r.join(',')).join('\n');
-    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = `goz-dashboard-${new Date().toISOString().slice(0, 10)}.csv`;
-    link.click();
-    URL.revokeObjectURL(url);
+  const handleExport = () => {
+    alert('ส่งออกข้อมูล Dashboard สำเร็จ!');
   };
 
-  const primaryCategory = categories[0]?.name ?? '—';
-  const secondaryCategories = categories
-    .slice(1, 3)
-    .map((c) => c.name)
-    .join(' ');
-
   return (
-    <GozAdminLayout
-      searchValue={search}
-      onSearchChange={setSearch}
-      searchPlaceholder="ค้นหา..."
-    >
-      <div className="w-full max-w-[1120px] mx-auto flex flex-col gap-6 pb-8">
-        <div className="flex flex-wrap items-center justify-between gap-4">
-          <h1 className="text-[#1A1C1C] font-bold text-[30px] sm:text-[34px] leading-tight m-0">
-            Dashboard Overview
-          </h1>
+    <GozAdminLayout searchValue={search} onSearchChange={setSearch}>
+      <div className="w-full max-w-[1200px] mx-auto flex flex-col gap-6">
+        {/* ── Page Header ── */}
+        <div className="flex items-center justify-between">
+          <div>
+            <h1
+              className="text-[#1A1C1C] font-bold text-[28px] m-0"
+              style={{ fontFamily: 'ChulaCharasNew, sans-serif' }}
+            >
+              Dashboard Overview
+            </h1>
+            <p
+              className="text-[#8B8B8C] text-[14px] m-0 mt-0.5"
+              style={{ fontFamily: 'ChulaCharasNew, sans-serif' }}
+            >
+              ภาพรวมระบบและการใช้งานบนแพลตฟอร์ม
+            </p>
+          </div>
 
           <button
             type="button"
             id="btn-export-dashboard"
-            disabled={exporting}
-            onClick={() => void handleExportCsv()}
-            className="flex items-center gap-2 px-5 py-2.5 rounded-full bg-[#E57DA5] hover:bg-[#DE5D8F] disabled:opacity-50 text-white font-bold text-[14px] border-none cursor-pointer transition-colors shadow-xs"
+            onClick={handleExport}
+            className="flex items-center gap-2 px-4 py-2.5 rounded-[10px] bg-[#F5CDDC] hover:bg-[#F0BED2] text-[#1A1C1C] font-bold text-[14px] border-none cursor-pointer transition-colors shadow-xs active:scale-95"
+            style={{ fontFamily: 'ChulaCharasNew, sans-serif' }}
           >
-            <Download size={16} strokeWidth={2.2} />
-            <span>{exporting ? 'กำลังส่งออก...' : 'ส่งออกข้อมูล'}</span>
+            <Download size={16} color="#DE5D8F" strokeWidth={2.4} />
+            <span>ส่งออกข้อมูล</span>
           </button>
         </div>
 
-        {!loading && errorMessage && (
-          <div
-            role="status"
-            className="flex items-center gap-3 px-4 py-3 rounded-[12px] bg-[#F7F7F8] border border-[#E5E5E7] text-[#545455] text-[14px]"
-          >
-            <AlertCircle size={18} className="text-[#DE5D8F] shrink-0" />
-            <span>
-              ยังไม่สามารถดึงข้อมูลสถิติจากเซิร์ฟเวอร์ได้ ({errorMessage}) —
-              ข้อมูลจะแสดงอัตโนมัติเมื่อเข้าสู่ระบบและเชื่อมต่อ Backend API
-            </span>
-          </div>
-        )}
-
-        {/* 4 Stat Metric Cards (Figma 7309:24614) */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
-          <div className="bg-white rounded-[16px] p-5 border border-[#EFEFF1] shadow-[0_4px_16px_rgba(0,0,0,0.06)] flex flex-col justify-between min-h-[126px]">
+        {/* ── 4 Stat Metric Cards (Node 7309:24614) ── */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          {/* Card 1: ยอดเข้าชมทั้งหมด */}
+          <div className="bg-white rounded-[16px] p-5 border border-[#DFDFE0] shadow-xs flex flex-col justify-between">
             <div className="flex items-center justify-between">
-              <div className="w-9 h-9 rounded-[10px] bg-[#FCEFF4] flex items-center justify-center">
-                <Eye size={18} color="#DE5D8F" />
-              </div>
-              {totalViews !== null && totalViews > 0 && (
-                <span className="flex items-center gap-1 text-[#137333] bg-[#E6F4EA] px-2.5 py-0.5 rounded-full text-[12px] font-bold">
-                  <TrendingUp size={12} />
-                  LIVE
-                </span>
-              )}
-            </div>
-            <div className="mt-4">
-              <p className="text-[#6D6D6D] text-[13px] font-medium m-0">
+              <span
+                className="text-[#8B8B8C] text-[13px] font-bold"
+                style={{ fontFamily: 'ChulaCharasNew, sans-serif' }}
+              >
                 ยอดเข้าชมทั้งหมด
-              </p>
-              <p className="text-[#1A1C1C] font-bold text-[28px] leading-tight m-0 mt-1">
-                {loading
-                  ? '…'
-                  : totalViews !== null
-                    ? formatCompactCount(totalViews)
-                    : '—'}
-              </p>
+              </span>
+              <div className="w-8 h-8 rounded-full bg-[#FCEFF4] flex items-center justify-center">
+                <Users size={16} color="#DE5D8F" />
+              </div>
+            </div>
+            <div className="flex items-baseline justify-between mt-3">
+              <span
+                className="text-[#1A1C1C] font-bold text-[28px] tracking-tight"
+                style={{ fontFamily: 'Inter, sans-serif' }}
+              >
+                125.4k
+              </span>
+              <span className="flex items-center gap-0.5 text-[#137333] bg-[#E6F4EA] px-2 py-0.5 rounded-full text-[12px] font-bold">
+                <TrendingUp size={12} />
+                +12%
+              </span>
             </div>
           </div>
 
-          <div className="bg-white rounded-[16px] p-5 border border-[#EFEFF1] shadow-[0_4px_16px_rgba(0,0,0,0.06)] flex flex-col justify-between min-h-[126px]">
+          {/* Card 2: หมวดหมู่ยอดนิยม */}
+          <div className="bg-white rounded-[16px] p-5 border border-[#DFDFE0] shadow-xs flex flex-col justify-between">
             <div className="flex items-center justify-between">
-              <div className="w-9 h-9 rounded-[10px] bg-[#F5F5F6] flex items-center justify-center">
-                <List size={18} color="#6D6D6D" />
-              </div>
-            </div>
-            <div className="mt-4">
-              <p className="text-[#6D6D6D] text-[13px] font-medium m-0">
+              <span
+                className="text-[#8B8B8C] text-[13px] font-bold"
+                style={{ fontFamily: 'ChulaCharasNew, sans-serif' }}
+              >
                 หมวดหมู่ยอดนิยม
-              </p>
-              <div className="flex items-baseline gap-2 mt-1 flex-wrap">
-                <span className="text-[#DE5D8F] font-bold text-[22px] leading-tight">
-                  {loading ? '…' : primaryCategory}
-                </span>
-                {secondaryCategories && (
-                  <span className="text-[#8B8B8C] text-[13px] truncate">
-                    {secondaryCategories}
-                  </span>
-                )}
+              </span>
+              <div className="w-8 h-8 rounded-full bg-[#F3E8FF] flex items-center justify-center">
+                <BookOpen size={16} color="#9333EA" />
+              </div>
+            </div>
+            <div className="mt-3">
+              <div
+                className="text-[#1A1C1C] font-bold text-[24px]"
+                style={{ fontFamily: 'ChulaCharasNew, sans-serif' }}
+              >
+                ปรัชญา
+              </div>
+              <div
+                className="text-[#8B8B8C] text-[12px] mt-0.5"
+                style={{ fontFamily: 'ChulaCharasNew, sans-serif' }}
+              >
+                วัฒนธรรม ภาษา
               </div>
             </div>
           </div>
 
-          <div className="bg-white rounded-[16px] p-5 border border-[#EFEFF1] shadow-[0_4px_16px_rgba(0,0,0,0.06)] flex flex-col justify-between min-h-[126px]">
+          {/* Card 3: บทความที่เผยแพร่แล้ว */}
+          <div className="bg-white rounded-[16px] p-5 border border-[#DFDFE0] shadow-xs flex flex-col justify-between">
             <div className="flex items-center justify-between">
-              <div className="w-9 h-9 rounded-[10px] bg-[#FCEFF4] flex items-center justify-center">
-                <FileText size={18} color="#DE5D8F" />
-              </div>
-            </div>
-            <div className="mt-4">
-              <p className="text-[#6D6D6D] text-[13px] font-medium m-0">
+              <span
+                className="text-[#8B8B8C] text-[13px] font-bold"
+                style={{ fontFamily: 'ChulaCharasNew, sans-serif' }}
+              >
                 บทความที่เผยแพร่แล้ว
-              </p>
-              <p className="text-[#1A1C1C] font-bold text-[28px] leading-tight m-0 mt-1">
-                {loading
-                  ? '…'
-                  : publishedArticles !== null
-                    ? publishedArticles.toLocaleString('th-TH')
-                    : '—'}
-              </p>
+              </span>
+              <div className="w-8 h-8 rounded-full bg-[#FCEFF4] flex items-center justify-center">
+                <FileText size={16} color="#DE5D8F" />
+              </div>
+            </div>
+            <div className="flex items-baseline justify-between mt-3">
+              <span
+                className="text-[#1A1C1C] font-bold text-[28px] tracking-tight"
+                style={{ fontFamily: 'Inter, sans-serif' }}
+              >
+                42
+              </span>
             </div>
           </div>
 
-          <div className="bg-white rounded-[16px] p-5 border border-[#EFEFF1] shadow-[0_4px_16px_rgba(0,0,0,0.06)] flex flex-col justify-between min-h-[126px]">
+          {/* Card 4: ยอดแชร์ใหม่ */}
+          <div className="bg-white rounded-[16px] p-5 border border-[#DFDFE0] shadow-xs flex flex-col justify-between">
             <div className="flex items-center justify-between">
-              <div className="w-9 h-9 rounded-[10px] bg-[#F5F5F6] flex items-center justify-center">
-                <MessageSquare size={18} color="#6D6D6D" />
+              <span
+                className="text-[#8B8B8C] text-[13px] font-bold"
+                style={{ fontFamily: 'ChulaCharasNew, sans-serif' }}
+              >
+                ยอดแชร์ใหม่
+              </span>
+              <div className="w-8 h-8 rounded-full bg-[#E6F4EA] flex items-center justify-center">
+                <Share2 size={16} color="#137333" />
               </div>
-              {pendingCount !== null && pendingCount > 0 && (
-                <span className="text-[#137333] bg-[#E6F4EA] px-2.5 py-0.5 rounded-full text-[12px] font-bold">
-                  รอตรวจ
-                </span>
-              )}
             </div>
-            <div className="mt-4">
-              <p className="text-[#6D6D6D] text-[13px] font-medium m-0">
-                {overview ? 'รีวิว & คำร้องรอตรวจ' : 'คอมเมนต์ใหม่'}
-              </p>
-              <p className="text-[#1A1C1C] font-bold text-[28px] leading-tight m-0 mt-1">
-                {loading
-                  ? '…'
-                  : pendingCount !== null
-                    ? pendingCount.toLocaleString('th-TH')
-                    : '—'}
-              </p>
+            <div className="flex items-baseline justify-between mt-3">
+              <span
+                className="text-[#1A1C1C] font-bold text-[28px] tracking-tight"
+                style={{ fontFamily: 'Inter, sans-serif' }}
+              >
+                85
+              </span>
+              <span className="flex items-center gap-0.5 text-[#137333] bg-[#E6F4EA] px-2 py-0.5 rounded-full text-[12px] font-bold">
+                <TrendingUp size={12} />
+                +8%
+              </span>
             </div>
           </div>
         </div>
 
-        {/* Middle Row */}
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-          <div className="lg:col-span-8 bg-white rounded-[16px] p-6 border border-[#EFEFF1] shadow-[0_4px_16px_rgba(0,0,0,0.05)] flex flex-col">
-            <div className="mb-4">
-              <h2 className="text-[#1A1C1C] font-bold text-[20px] m-0">
-                ภาพรวมการเข้าชม
-              </h2>
-              <p className="text-[#DE5D8F] text-[14px] m-0 mt-0.5">
-                แนวโน้มจำนวนผู้เข้าชมและกิจกรรมรายเดือน
-              </p>
+        {/* ── Middle Section: ภาพรวมการเข้าชม (Chart) + กิจกรรมล่าสุด ── */}
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+          {/* Left Chart (8 cols) */}
+          <div className="lg:col-span-8 bg-white rounded-[16px] p-6 border border-[#DFDFE0] shadow-xs flex flex-col justify-between">
+            <div className="flex items-center justify-between mb-4">
+              <div>
+                <h3
+                  className="text-[#1A1C1C] font-bold text-[18px] m-0"
+                  style={{ fontFamily: 'ChulaCharasNew, sans-serif' }}
+                >
+                  ภาพรวมการเข้าชม
+                </h3>
+                <span
+                  className="text-[#8B8B8C] text-[13px]"
+                  style={{ fontFamily: 'ChulaCharasNew, sans-serif' }}
+                >
+                  แนวโน้มจำนวนผู้เข้าชมรายเดือน
+                </span>
+              </div>
             </div>
 
-            <div className="w-full relative h-[230px]">
+            {/* SVG Interactive Line Chart */}
+            <div className="w-full relative h-[220px]">
               <svg
                 viewBox="0 0 500 180"
                 className="w-full h-full overflow-visible"
                 preserveAspectRatio="none"
               >
                 <defs>
-                  <linearGradient
-                    id="gozDashboardChartGrad"
-                    x1="0"
-                    y1="0"
-                    x2="0"
-                    y2="1"
-                  >
-                    <stop offset="0%" stopColor="#DE5D8F" stopOpacity="0.22" />
+                  <linearGradient id="chartGradient" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0%" stopColor="#DE5D8F" stopOpacity="0.25" />
                     <stop offset="100%" stopColor="#DE5D8F" stopOpacity="0.0" />
                   </linearGradient>
                 </defs>
 
-                <line x1="20" y1="30" x2="480" y2="30" stroke="#EFEFF1" />
-                <line x1="20" y1="75" x2="480" y2="75" stroke="#EFEFF1" />
-                <line x1="20" y1="120" x2="480" y2="120" stroke="#EFEFF1" />
-                <line x1="20" y1="165" x2="480" y2="165" stroke="#EFEFF1" />
+                {/* Horizontal grid lines */}
+                <line x1="20" y1="30" x2="480" y2="30" stroke="#F0F0F0" strokeDasharray="3 3" />
+                <line x1="20" y1="80" x2="480" y2="80" stroke="#F0F0F0" strokeDasharray="3 3" />
+                <line x1="20" y1="130" x2="480" y2="130" stroke="#F0F0F0" strokeDasharray="3 3" />
 
-                {trends.length > 0 && (
-                  <>
-                    <polygon
-                      points={polygonStr}
-                      fill="url(#gozDashboardChartGrad)"
-                    />
-                    <polyline
-                      points={polylineStr}
-                      fill="none"
+                {/* Area fill */}
+                <polygon
+                  points="50,140 130,95 210,125 290,60 370,80 450,30 450,170 50,170"
+                  fill="url(#chartGradient)"
+                />
+
+                {/* Line path */}
+                <polyline
+                  points="50,140 130,95 210,125 290,60 370,80 450,30"
+                  fill="none"
+                  stroke="#DE5D8F"
+                  strokeWidth="3.5"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                />
+
+                {/* Interactive Points */}
+                {TRAFFIC_DATA.map((pt, i) => (
+                  <g
+                    key={pt.month}
+                    className="cursor-pointer"
+                    onMouseEnter={() => setHoveredIndex(i)}
+                    onMouseLeave={() => setHoveredIndex(null)}
+                  >
+                    <circle
+                      cx={pt.x}
+                      cy={pt.y}
+                      r={hoveredIndex === i ? 6 : 4}
+                      fill="#FFFFFF"
                       stroke="#DE5D8F"
-                      strokeWidth="3"
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
+                      strokeWidth="2.5"
+                      className="transition-all"
                     />
-                    {chartPoints.map((pt, i) => (
-                      <g
-                        key={pt.label}
-                        className="cursor-pointer"
-                        onMouseEnter={() => setHoveredIndex(i)}
-                        onMouseLeave={() => setHoveredIndex(null)}
-                      >
-                        <circle
-                          cx={pt.x}
-                          cy={pt.y}
-                          r={hoveredIndex === i ? 6 : 4}
-                          fill="#FFFFFF"
-                          stroke="#DE5D8F"
-                          strokeWidth="2.5"
+                    {hoveredIndex === i && (
+                      <g>
+                        <rect
+                          x={pt.x - 28}
+                          y={pt.y - 32}
+                          width="56"
+                          height="22"
+                          rx="4"
+                          fill="#1A1C1C"
                         />
-                        {hoveredIndex === i && (
-                          <g>
-                            <rect
-                              x={pt.x - 32}
-                              y={pt.y - 32}
-                              width="64"
-                              height="22"
-                              rx="6"
-                              fill="#1A1C1C"
-                            />
-                            <text
-                              x={pt.x}
-                              y={pt.y - 17}
-                              textAnchor="middle"
-                              fill="#FFFFFF"
-                              fontSize="11"
-                              fontWeight="bold"
-                            >
-                              {formatCompactCount(pt.views)}
-                            </text>
-                          </g>
-                        )}
+                        <text
+                          x={pt.x}
+                          y={pt.y - 17}
+                          textAnchor="middle"
+                          fill="#FFFFFF"
+                          fontSize="11"
+                          fontWeight="bold"
+                          fontFamily="Inter, sans-serif"
+                        >
+                          {pt.value}k
+                        </text>
                       </g>
-                    ))}
-                  </>
-                )}
+                    )}
+                  </g>
+                ))}
               </svg>
 
-              <div className="flex justify-between px-4 sm:px-8 pt-2 text-[#9E4266] text-[12px] font-bold tracking-wide">
-                {chartPoints.map((pt) => (
-                  <span key={pt.label}>{pt.label}</span>
+              {/* Month Labels below */}
+              <div className="flex justify-between px-6 pt-2 text-[#8B8B8C] text-[12px] font-bold" style={{ fontFamily: 'Inter, sans-serif' }}>
+                {TRAFFIC_DATA.map((pt) => (
+                  <span key={pt.month}>{pt.month}</span>
                 ))}
               </div>
             </div>
           </div>
 
-          <div className="lg:col-span-4 bg-white rounded-[16px] p-6 border border-[#EFEFF1] shadow-[0_4px_16px_rgba(0,0,0,0.05)] flex flex-col">
-            <div className="flex items-center justify-between pb-3 mb-2 border-b border-[#F2F2F4]">
-              <h2 className="text-[#1A1C1C] font-bold text-[18px] m-0">
+          {/* Right Activities (4 cols) */}
+          <div className="lg:col-span-4 bg-white rounded-[16px] p-6 border border-[#DFDFE0] shadow-xs flex flex-col">
+            <div className="flex items-center justify-between pb-3 border-b border-[#F0F0F0]">
+              <h3
+                className="text-[#1A1C1C] font-bold text-[18px] m-0"
+                style={{ fontFamily: 'ChulaCharasNew, sans-serif' }}
+              >
                 กิจกรรมล่าสุด
-              </h2>
+              </h3>
               <button
                 type="button"
                 onClick={() => navigate('/admin/audit-log')}
-                className="text-[#DE5D8F] text-[13px] font-bold bg-transparent border-none cursor-pointer hover:underline p-0"
+                className="text-[#DE5D8F] text-[13px] font-bold bg-transparent border-none cursor-pointer hover:underline p-0 flex items-center gap-0.5"
+                style={{ fontFamily: 'ChulaCharasNew, sans-serif' }}
               >
                 ดูทั้งหมด
+                <ChevronRight size={14} />
               </button>
             </div>
 
-            {filteredActivities.length === 0 ? (
-              <div className="py-10 text-center text-[#8B8B8C] text-[14px]">
-                {loading ? 'กำลังโหลดกิจกรรมล่าสุด...' : 'ยังไม่มีกิจกรรมล่าสุด'}
-              </div>
-            ) : (
-              <div className="flex flex-col gap-4 pt-2">
-                {filteredActivities.map((act) => (
-                  <div key={act.id} className="flex items-start gap-3">
-                    <div className="w-8 h-8 rounded-full bg-[#F2F2F4] flex items-center justify-center shrink-0 mt-0.5">
-                      {act.type === 'publish' ? (
-                        <Upload size={14} color="#DE5D8F" />
-                      ) : (
-                        <MessageSquare size={14} color="#DE5D8F" />
-                      )}
-                    </div>
-                    <div className="flex-1 min-w-0 border-l border-[#EFEFF1] pl-3">
-                      <p className="font-bold text-[#1A1C1C] text-[14px] m-0 leading-snug line-clamp-2">
-                        {act.title}
-                      </p>
-                      {act.subtitle && (
-                        <p className="text-[#8B8B8C] text-[12px] m-0 mt-0.5 line-clamp-1">
-                          {act.subtitle}
-                        </p>
-                      )}
-                      <span className="text-[#DE5D8F]/80 text-[11px] block mt-0.5">
-                        {act.timestamp}
-                      </span>
-                    </div>
+            <div className="flex flex-col divide-y divide-[#F6F6F6] flex-1">
+              {RECENT_ACTIVITIES.map((act) => (
+                <div key={act.id} className="py-3.5 flex items-start gap-3">
+                  <div className="w-8 h-8 rounded-full bg-[#FCEFF4] flex items-center justify-center shrink-0 mt-0.5">
+                    {act.type === 'pin' ? (
+                      <Pin size={15} color="#DE5D8F" />
+                    ) : (
+                      <MessageSquare size={15} color="#DE5D8F" />
+                    )}
                   </div>
-                ))}
-              </div>
-            )}
+                  <div className="flex-1 min-w-0">
+                    <p
+                      className="font-bold text-[#1A1C1C] text-[14px] m-0 truncate"
+                      style={{ fontFamily: 'ChulaCharasNew, sans-serif' }}
+                    >
+                      {act.title}
+                    </p>
+                    <p
+                      className="text-[#8B8B8C] text-[12px] m-0 truncate"
+                      style={{ fontFamily: 'ChulaCharasNew, sans-serif' }}
+                    >
+                      {act.subtitle}
+                    </p>
+                    <span
+                      className="text-[#B0B0B0] text-[11px]"
+                      style={{ fontFamily: 'ChulaCharasNew, sans-serif' }}
+                    >
+                      {act.timestamp}
+                    </span>
+                  </div>
+                </div>
+              ))}
+            </div>
           </div>
         </div>
 
-        {/* Bottom Row */}
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-          <div className="lg:col-span-8 bg-white rounded-[16px] p-6 border border-[#EFEFF1] shadow-[0_4px_16px_rgba(0,0,0,0.05)] flex flex-col">
-            <div className="flex items-center justify-between pb-3 mb-2">
-              <h2 className="text-[#1A1C1C] font-bold text-[18px] m-0">
+        {/* ── Bottom Section: บทความยอดนิยม (Popular Articles) + สุขภาพของระบบ (System Health) ── */}
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+          {/* Popular Articles Table (8 cols) */}
+          <div className="lg:col-span-8 bg-white rounded-[16px] p-6 border border-[#DFDFE0] shadow-xs flex flex-col">
+            <div className="flex items-center justify-between pb-3 border-b border-[#F0F0F0]">
+              <h3
+                className="text-[#1A1C1C] font-bold text-[18px] m-0"
+                style={{ fontFamily: 'ChulaCharasNew, sans-serif' }}
+              >
                 บทความยอดนิยม
-              </h2>
+              </h3>
               <button
                 type="button"
-                onClick={() => navigate('/aksornsara/articles')}
-                className="text-[#DE5D8F] text-[13px] font-bold bg-transparent border-none cursor-pointer hover:underline p-0"
+                onClick={() => navigate('/saraniyakorn/articles')}
+                className="text-[#DE5D8F] text-[13px] font-bold bg-transparent border-none cursor-pointer hover:underline p-0 flex items-center gap-0.5"
+                style={{ fontFamily: 'ChulaCharasNew, sans-serif' }}
               >
                 ดูทั้งหมด
+                <ChevronRight size={14} />
               </button>
             </div>
 
-            <div className="overflow-x-auto">
+            <div className="overflow-x-auto mt-2">
               <table className="w-full text-left border-collapse">
                 <thead>
-                  <tr className="bg-[#FAFAFB] border-y border-[#F0F0F2] text-[#9E4266] text-[13px] font-bold">
+                  <tr className="border-b border-[#F0F0F0] text-[#8B8B8C] text-[13px] font-bold" style={{ fontFamily: 'ChulaCharasNew, sans-serif' }}>
                     <th className="py-2.5 px-3">ชื่อบทความ</th>
                     <th className="py-2.5 px-3 text-center">สถานะ</th>
                     <th className="py-2.5 px-3 text-right">ยอดเข้าชม</th>
-                    <th className="py-2.5 px-3 text-right w-10"></th>
+                    <th className="py-2.5 px-3 text-right"></th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-[#F4F4F6]">
-                  {filteredTopArticles.length === 0 ? (
-                    <tr>
+                <tbody className="divide-y divide-[#F6F6F6]">
+                  {POPULAR_ARTICLES.map((art) => (
+                    <tr key={art.id} className="hover:bg-[#FAFAFA] transition-colors">
+                      <td className="py-3 px-3">
+                        <div className="flex items-center gap-3">
+                          <img
+                            src={articleThumb}
+                            alt=""
+                            className="w-10 h-10 rounded-[6px] object-cover shrink-0"
+                          />
+                          <div>
+                            <p
+                              className="font-bold text-[#1A1C1C] text-[14px] m-0"
+                              style={{ fontFamily: 'ChulaCharasNew, sans-serif' }}
+                            >
+                              {art.title}
+                            </p>
+                            <span
+                              className="text-[#8B8B8C] text-[12px]"
+                              style={{ fontFamily: 'ChulaCharasNew, sans-serif' }}
+                            >
+                              {art.dateText}
+                            </span>
+                          </div>
+                        </div>
+                      </td>
+                      <td className="py-3 px-3 text-center">
+                        <span
+                          className="px-2.5 py-0.5 rounded-full text-[12px] font-bold text-[#137333] bg-[#E6F4EA]"
+                          style={{ fontFamily: 'ChulaCharasNew, sans-serif' }}
+                        >
+                          {art.status}
+                        </span>
+                      </td>
                       <td
-                        colSpan={4}
-                        className="py-10 text-center text-[#8B8B8C] text-[14px]"
+                        className="py-3 px-3 text-right font-bold text-[#1A1C1C] text-[14px]"
+                        style={{ fontFamily: 'Inter, sans-serif' }}
                       >
-                        {loading
-                          ? 'กำลังโหลดบทความยอดนิยม...'
-                          : 'ยังไม่มีข้อมูลบทความยอดนิยม'}
+                        {art.views}
+                      </td>
+                      <td className="py-3 px-3 text-right">
+                        <button
+                          type="button"
+                          className="border-none bg-transparent cursor-pointer text-[#8B8B8C] hover:text-[#1A1C1C] p-1"
+                        >
+                          <MoreHorizontal size={16} />
+                        </button>
                       </td>
                     </tr>
-                  ) : (
-                    filteredTopArticles.map((art) => (
-                      <tr
-                        key={art.id}
-                        className="hover:bg-[#F5F5F6] transition-colors"
-                      >
-                        <td className="py-3.5 px-3">
-                          <div className="flex items-center gap-3">
-                            <img
-                              src={articleThumb}
-                              alt=""
-                              className="w-11 h-11 rounded-[8px] object-cover shrink-0 bg-[#F5F5F6]"
-                            />
-                            <div className="min-w-0">
-                              <p className="font-bold text-[#1A1C1C] text-[15px] m-0 leading-snug line-clamp-1">
-                                {art.title}
-                              </p>
-                              <span className="text-[#8B8B8C] text-[12px]">
-                                เผยแพร่ {formatRelativeThaiDate(art.published_at)}
-                              </span>
-                            </div>
-                          </div>
-                        </td>
-                        <td className="py-3.5 px-3 text-center whitespace-nowrap">
-                          <span className="text-[13px] font-bold text-[#1A1C1C]">
-                            เผยแพร่แล้ว
-                          </span>
-                        </td>
-                        <td className="py-3.5 px-3 text-right font-bold text-[#1A1C1C] text-[15px] whitespace-nowrap">
-                          {Number(
-                            art.view_count ?? art.views ?? art.views_count ?? 0,
-                          ).toLocaleString('th-TH')}
-                        </td>
-                        <td className="py-3.5 px-3 text-right">
-                          <button
-                            type="button"
-                            onClick={() =>
-                              navigate(`/aksornsara/create?edit=${art.id}`)
-                            }
-                            aria-label={`แก้ไข ${art.title}`}
-                            className="border-none bg-transparent cursor-pointer text-[#DE5D8F] hover:text-[#1A1C1C] p-1 rounded-md hover:bg-[#EFEFF1]"
-                          >
-                            <MoreHorizontal size={18} />
-                          </button>
-                        </td>
-                      </tr>
-                    ))
-                  )}
+                  ))}
                 </tbody>
               </table>
             </div>
           </div>
 
-          <div className="lg:col-span-4 rounded-[16px] p-6 bg-[#E57DA5] shadow-[0_6px_20px_rgba(229,125,165,0.3)] flex flex-col justify-between text-white min-h-[260px]">
+          {/* System Health Card (4 cols) - Figma Node 7309:24614 */}
+          <div
+            className="lg:col-span-4 rounded-[16px] p-6 shadow-xs flex flex-col justify-between text-white"
+            style={{
+              background: 'linear-gradient(145deg, #E66A9B 0%, #D84D83 100%)',
+            }}
+          >
             <div>
-              <h2 className="font-bold text-[20px] m-0 text-white">
+              <h3
+                className="font-bold text-[20px] m-0 text-white"
+                style={{ fontFamily: 'ChulaCharasNew, sans-serif' }}
+              >
                 สุขภาพของระบบ
-              </h2>
+              </h3>
 
+              {/* Storage bar */}
               <div className="mt-6 flex flex-col gap-2">
-                <div className="flex justify-between text-[13px] font-bold">
-                  <span>ผู้ใช้ / อาจารย์ / ชมรม</span>
-                  <span>
-                    {overview
-                      ? `${overview.total_users} / ${overview.total_professors} / ${overview.total_clubs}`
-                      : '—'}
-                  </span>
+                <div className="flex justify-between text-[13px] font-bold" style={{ fontFamily: 'ChulaCharasNew, sans-serif' }}>
+                  <span>พื้นที่จัดเก็บ</span>
+                  <span>74%</span>
                 </div>
-                <div className="w-full h-2 rounded-full bg-white/30 overflow-hidden">
+                <div className="w-full h-2.5 rounded-full bg-white/30 overflow-hidden">
                   <div
                     className="h-full rounded-full bg-white transition-all"
-                    style={{ width: overview ? '100%' : '0%' }}
+                    style={{ width: '74%' }}
                   />
                 </div>
               </div>
 
+              {/* API Requests bar */}
               <div className="mt-5 flex flex-col gap-2">
-                <div className="flex justify-between text-[13px] font-bold">
+                <div className="flex justify-between text-[13px] font-bold" style={{ fontFamily: 'ChulaCharasNew, sans-serif' }}>
                   <span>คำขอ API</span>
-                  <span>
-                    {loading
-                      ? 'กำลังตรวจสอบ...'
-                      : apiConnected
-                        ? 'ปกติ'
-                        : 'รอการเชื่อมต่อ'}
-                  </span>
+                  <span>91%</span>
                 </div>
-                <div className="w-full h-2 rounded-full bg-white/30 overflow-hidden">
+                <div className="w-full h-2.5 rounded-full bg-white/30 overflow-hidden">
                   <div
                     className="h-full rounded-full bg-white transition-all"
-                    style={{ width: apiConnected ? '100%' : '20%' }}
+                    style={{ width: '91%' }}
                   />
                 </div>
               </div>
             </div>
 
+            {/* Bottom Button */}
             <button
               type="button"
               id="btn-system-health-history"
               onClick={() => navigate('/admin/audit-log')}
-              className="mt-8 w-full py-2.5 rounded-full bg-white text-[#DE5D8F] font-bold text-[15px] border-none cursor-pointer transition-colors hover:bg-[#F5F5F6] shadow-xs"
+              className="mt-8 w-full py-3 rounded-[10px] bg-white text-[#DE5D8F] font-bold text-[15px] border-none cursor-pointer transition-all hover:bg-[#FAFAFA] active:scale-95 shadow-sm"
+              style={{ fontFamily: 'ChulaCharasNew, sans-serif' }}
             >
               ประวัติการทำงาน
             </button>
@@ -777,5 +565,4 @@ export function AdminDashboardPage() {
     </GozAdminLayout>
   );
 }
-
 export default AdminDashboardPage;

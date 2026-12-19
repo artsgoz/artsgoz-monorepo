@@ -9,10 +9,6 @@ export const articlesRoutes: RouteObject[] = [
     element: <ArticlesPage />,
   },
   {
-    path: PATHS.SAVED,
-    element: <ArticlesPage />,
-  },
-  {
     path: `${PATHS.ARTICLES}/:id`,
     element: <ArticleDetailPage />,
   },
