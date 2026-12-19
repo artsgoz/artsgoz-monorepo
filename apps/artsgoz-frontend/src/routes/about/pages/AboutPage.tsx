@@ -1,9 +1,8 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { ChevronDown, FileText, Download, Target, Shield, BookOpen, Layers } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { Button } from '@artsgoz/design-system';
-import { cmsApi, type AboutConfigApiItem } from '../../../api/index.js';
 import { Footer } from '../../../components/Footer/index.js';
 
 // Assets
@@ -61,91 +60,49 @@ function AccordionItem({ title, icon, isOpen, onToggle, children }: AccordionIte
   );
 }
 
-export interface AboutSectionProps {
-  defaultOpenSection?: string | null;
-}
-
-export function AboutSection({ defaultOpenSection = 'vision' }: AboutSectionProps) {
+export default function AboutPage() {
   const { t } = useTranslation('about');
-  const [openSection, setOpenSection] = useState<string | null>(defaultOpenSection);
-  const [apiAbout, setApiAbout] = useState<AboutConfigApiItem | null>(null);
-
-  useEffect(() => {
-    let active = true;
-    void cmsApi
-      .getAboutConfig()
-      .then((res) => {
-        if (active && res.data?.title) {
-          setApiAbout(res.data);
-        }
-      })
-      .catch(() => {
-        // Fallback to i18n static copy when backend is unreachable
-      });
-    return () => {
-      active = false;
-    };
-  }, []);
+  const [openSection, setOpenSection] = useState<string | null>('vision');
 
   const toggleSection = (section: string) => {
     setOpenSection(prev => (prev === section ? null : section));
   };
 
-  const pageTitle = apiAbout?.title || t('title');
-  const pageDescription = apiAbout?.description || t('description');
-  const visionPoints =
-    apiAbout?.visionPoints && apiAbout.visionPoints.length > 0
-      ? apiAbout.visionPoints
-      : ((t('vision_points', { returnObjects: true }) as string[]) || []);
-  const policyPoints =
-    apiAbout?.policyPoints && apiAbout.policyPoints.length > 0
-      ? apiAbout.policyPoints
-      : ((t('policy_points', { returnObjects: true }) as string[]) || []);
-  const disbursementSrc = apiAbout?.disbursementImageUrl || gozDisbursement;
+  const visionPoints = (t('vision_points', { returnObjects: true }) as string[]) || [];
+  const policyPoints = (t('policy_points', { returnObjects: true }) as string[]) || [];
 
-  const fallbackDownloads = [
+  const downloadForms = [
     {
       name: t('download_forms.form1.name'),
       desc: t('download_forms.form1.desc'),
       format: 'PDF / DOCX',
-      size: '1.2 MB',
-      url: '',
+      size: '1.2 MB'
     },
     {
       name: t('download_forms.form2.name'),
       desc: t('download_forms.form2.desc'),
       format: 'PDF / XLSX',
-      size: '980 KB',
-      url: '',
+      size: '980 KB'
     },
     {
       name: t('download_forms.form3.name'),
       desc: t('download_forms.form3.desc'),
       format: 'PDF',
-      size: '2.4 MB',
-      url: '',
+      size: '2.4 MB'
     },
     {
       name: t('download_forms.form4.name'),
       desc: t('download_forms.form4.desc'),
       format: 'PDF',
-      size: '640 KB',
-      url: '',
-    },
+      size: '640 KB'
+    }
   ];
-  const downloadForms =
-    apiAbout?.downloads && apiAbout.downloads.length > 0
-      ? apiAbout.downloads.map((d) => ({
-          name: d.name,
-          desc: d.desc,
-          format: d.format || 'PDF',
-          size: '',
-          url: d.url || '',
-        }))
-      : fallbackDownloads;
 
   return (
-    <div className="max-w-[1097px] mx-auto w-full flex flex-col gap-16 md:gap-24">
+    <>
+      <div className="w-full bg-white min-h-screen">
+        {/* ── Main Content ── */}
+        <div className="max-w-[1097px] mx-auto px-4 md:px-6 py-12 md:py-20 flex flex-col gap-16 md:gap-24">
           
           {/* ── Hero / Intro Row ── */}
           <div className="flex flex-col lg:flex-row items-center lg:items-start justify-between gap-10 lg:gap-20">
@@ -161,10 +118,10 @@ export function AboutSection({ defaultOpenSection = 'vision' }: AboutSectionProp
             {/* Description Text */}
             <div className="flex-1 flex flex-col gap-6 text-center lg:text-left">
               <h2 className="text-[32px] md:text-[40px] lg:text-[48px] font-bold text-[#404041] font-serif leading-tight">
-                {pageTitle}
+                {t('title')}
               </h2>
               <p className="text-[18px] md:text-[20px] font-normal text-[#6D6D6D] font-serif leading-relaxed text-justify">
-                {pageDescription}
+                {t('description')}
               </p>
             </div>
           </div>
@@ -217,7 +174,7 @@ export function AboutSection({ defaultOpenSection = 'vision' }: AboutSectionProp
                 {downloadForms.map((form, index) => (
                   <div 
                     key={index}
-                    className="p-4 rounded-xl border border-gray-100 bg-white hover:bg-[#F5F5F6] transition-colors flex flex-col justify-between gap-4"
+                    className="p-4 rounded-xl border border-gray-100 bg-[#FDF8FA]/50 hover:bg-[#FDF8FA] transition-colors flex flex-col justify-between gap-4"
                   >
                     <div className="flex flex-col gap-1.5">
                       <div className="flex items-start gap-2.5">
@@ -232,13 +189,11 @@ export function AboutSection({ defaultOpenSection = 'vision' }: AboutSectionProp
                     </div>
                     <div className="flex items-center justify-between pl-7 border-t border-gray-50 pt-2.5">
                       <span className="text-[12px] text-gray-400 font-sans">
-                        {form.size ? `${form.format} • ${form.size}` : form.format}
+                        {form.format} • {form.size}
                       </span>
-                      <a
-                        href={form.url || '#'}
-                        target={form.url ? '_blank' : undefined}
-                        rel={form.url ? 'noopener noreferrer' : undefined}
-                        onClick={form.url ? undefined : (e) => e.preventDefault()}
+                      <a 
+                        href="#"
+                        onClick={(e) => e.preventDefault()}
                         className="flex items-center gap-1 text-[13px] font-bold text-[#DE5D8F] hover:text-[#CA5582] transition-colors"
                       >
                         <Download size={14} />
@@ -261,7 +216,7 @@ export function AboutSection({ defaultOpenSection = 'vision' }: AboutSectionProp
                 {/* Regulations flowchart image */}
                 <div className="w-full max-w-[580px] rounded-xl overflow-hidden border border-[#ECECEC] shadow-sm">
                   <img 
-                    src={disbursementSrc} 
+                    src={gozDisbursement} 
                     alt={t('download_flowchart_title')} 
                     className="w-full object-cover select-none"
                   />
@@ -271,12 +226,12 @@ export function AboutSection({ defaultOpenSection = 'vision' }: AboutSectionProp
                 <Button
                   onClick={() => {
                     const link = document.createElement('a');
-                    link.href = disbursementSrc;
+                    link.href = gozDisbursement;
                     link.download = 'goz_disbursement_regulations.png';
                     link.click();
                   }}
                   variant="outline"
-                  className="font-serif border-[#DE5D8F] text-[#DE5D8F] bg-white hover:bg-[#F5F5F6] h-[46px] rounded-xl font-bold text-[15px]"
+                  className="font-serif border-[#DE5D8F] text-[#DE5D8F] hover:bg-[#FDF8FA] h-[46px] rounded-xl font-bold text-[15px]"
                 >
                   <Download size={16} />
                   {t('download_flowchart_btn')}
@@ -285,16 +240,6 @@ export function AboutSection({ defaultOpenSection = 'vision' }: AboutSectionProp
             </AccordionItem>
 
           </div>
-    </div>
-  );
-}
-
-export default function AboutPage() {
-  return (
-    <>
-      <div className="w-full bg-white min-h-screen">
-        <div className="px-4 md:px-6 py-12 md:py-20">
-          <AboutSection defaultOpenSection="vision" />
         </div>
       </div>
       <Footer />

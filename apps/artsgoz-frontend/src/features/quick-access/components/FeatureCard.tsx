@@ -56,7 +56,7 @@ export function FeatureCard({
         className="text-[#E992B4] transition-colors duration-200 shrink-0"
       />
       <span
-        className={`text-[#404041] font-bold font-serif leading-normal py-0.5 text-center max-w-full line-clamp-2 mt-2 ${
+        className={`text-[#404041] font-bold font-serif leading-tight text-center max-w-full line-clamp-2 mt-2 ${
           isLarge ? 'text-[18px] sm:text-[20px] md:text-[24px]' : 'text-[14px] sm:text-[16px] md:text-[18px]'
         }`}
       >

@@ -1,291 +1,93 @@
-import { useTranslation } from 'react-i18next';
 import { AgendaData } from '../hooks/useAgenda.js';
-import {
-  CalendarEvent,
-  toBuddhistYear,
-  THAI_MONTHS,
-  THAI_MONTHS_SHORT,
-  THAI_DAYS_FULL,
-  EN_MONTHS,
-  EN_MONTHS_SHORT,
-  EN_DAYS_FULL,
-  formatDateKey,
-} from '../constants.js';
+import { CalendarEvent, toBuddhistYear, THAI_MONTHS, THAI_DAYS_FULL } from '../constants.js';
+import { Asterisk } from 'lucide-react';
 
 interface TodayFocusPanelProps {
   data: AgendaData;
-  compact?: boolean;
 }
 
-interface UpcomingGroup {
-  dateKey: string;
-  year: number;
-  month: number;
-  day: number;
-  headerLabel: string;
-  events: CalendarEvent[];
-}
+export function TodayFocusPanel({ data }: TodayFocusPanelProps) {
+  const { todayDate, todayMonth, todayYear } = data;
+  const dayName = THAI_DAYS_FULL[new Date(todayYear, todayMonth - 1, todayDate).getDay()];
+  const monthName = THAI_MONTHS[todayMonth];
+  const buddhistYear = toBuddhistYear(todayYear);
 
-export function TodayFocusPanel({ data, compact = false }: TodayFocusPanelProps) {
-  const { i18n } = useTranslation('home');
-  const isEn = i18n.language?.startsWith('en');
+  // Get current events for the selected date
+  const selectedKey = data.getDateKey(data.selectedDate);
+  const eventsOnSelectedDate = data.eventsByDateKey[selectedKey] || [];
 
-  const {
-    year,
-    month,
-    selectedDate,
-    todayDate,
-    todayMonth,
-    todayYear,
-    eventsByDateKey,
-    getDateKey,
-    selectFullDate,
-  } = data;
-
-  const selectedObj = new Date(year, month - 1, selectedDate);
-  const selectedDow = selectedObj.getDay();
-  const selectedKey = getDateKey(selectedDate);
-  const todayObj = new Date(todayYear, todayMonth - 1, todayDate);
-  const todayKey = formatDateKey(todayObj);
-  const tomorrowObj = new Date(todayYear, todayMonth - 1, todayDate + 1);
-  const tomorrowKey = formatDateKey(tomorrowObj);
-
-  const isSelectedToday = selectedKey === todayKey;
-
-  const weekdayLabel = isEn
-    ? EN_DAYS_FULL[selectedDow].toUpperCase()
-    : `วัน${THAI_DAYS_FULL[selectedDow]}`;
-
-  const monthYearLabel = isEn
-    ? `${EN_MONTHS[month]} ${year}`
-    : `${THAI_MONTHS[month]} ${toBuddhistYear(year)}`;
-
-  const eventsOnSelectedDate: CalendarEvent[] = eventsByDateKey[selectedKey] || [];
-
-  // Build upcoming date groups after the selected date (fallback to after today if none after selected)
-  const sortedEntries = Object.entries(eventsByDateKey)
-    .filter(([, evs]) => evs.length > 0)
-    .sort(([a], [b]) => a.localeCompare(b));
-
-  const afterSelected = sortedEntries.filter(([key]) => key > selectedKey);
-  const upcomingSource =
-    afterSelected.length > 0
-      ? afterSelected
-      : sortedEntries.filter(([key]) => key !== selectedKey && key >= todayKey);
-
-  const upcomingGroups: UpcomingGroup[] = upcomingSource.slice(0, compact ? 2 : 3).map(([key, events]) => {
-    const [y, m, d] = key.split('-').map(Number);
-    const evDate = new Date(y, m - 1, d);
-    const dow = evDate.getDay();
-
-    let headerLabel: string;
-    if (key === todayKey) {
-      headerLabel = isEn ? 'TODAY' : 'วันนี้';
-    } else if (key === tomorrowKey) {
-      headerLabel = isEn ? 'TOMORROW' : 'พรุ่งนี้';
-    } else if (isEn) {
-      headerLabel = `${EN_DAYS_FULL[dow].toUpperCase()}, ${d} ${EN_MONTHS_SHORT[m].toUpperCase()}`;
-    } else {
-      headerLabel = `วัน${THAI_DAYS_FULL[dow]}ที่ ${d} ${THAI_MONTHS_SHORT[m]}`;
-    }
-
-    return {
-      dateKey: key,
-      year: y,
-      month: m,
-      day: d,
-      headerLabel,
-      events,
-    };
-  });
+  // Fallback if no events on selected date: show upcoming events
+  const displayEvents: CalendarEvent[] = eventsOnSelectedDate.length > 0 
+    ? eventsOnSelectedDate 
+    : data.upcomingEvents.flatMap((ue) => data.eventsByDateKey[ue.dateKey] || []).slice(0, 3);
 
   return (
-    <div
-      className={`flex flex-col h-full bg-white select-none font-serif ${
-        compact ? 'p-4 sm:p-5' : 'p-5 sm:p-7 md:p-8'
-      }`}
-    >
-      <div
-        className={`grid flex-1 items-start ${
-          compact
-            ? 'grid-cols-1 sm:grid-cols-2 gap-4 sm:gap-5'
-            : 'grid-cols-1 md:grid-cols-2 gap-6 md:gap-7'
-        }`}
-      >
-        {/* Left Sub-Column: Selected Date Header + Event Pills (iOS Widget Left) */}
-        <div className="flex flex-col h-full min-w-0">
-          {/* Weekday & Month/Year Header */}
-          <div className="flex items-center justify-between gap-2">
-            <span
-              className={`font-serif font-bold tracking-wide text-[#DE5D8F] ${
-                compact ? 'text-[13px]' : 'text-[14px] sm:text-[15px]'
-              }`}
-            >
-              {weekdayLabel}
-            </span>
-            {isSelectedToday && (
-              <span className="font-serif text-[11px] sm:text-[12px] font-bold text-[#DE5D8F] bg-[#FCEFF4] px-2 py-0.5 rounded-full shrink-0">
-                {isEn ? 'Today' : 'วันนี้'}
-              </span>
-            )}
-          </div>
-
-          {/* Crisp Large iOS Day Number + Month/Year */}
-          <div className={`flex items-baseline gap-2.5 ${compact ? 'mt-0.5 mb-3' : 'mt-1 mb-5'}`}>
-            <span
-              className={`font-serif font-bold leading-none tracking-tight text-[#1A1C1C] ${
-                compact ? 'text-[40px] sm:text-[44px]' : 'text-[52px] sm:text-[62px]'
-              }`}
-            >
-              {selectedDate}
-            </span>
-            <span
-              className={`font-serif font-medium text-[#8B8B8C] truncate ${
-                compact ? 'text-[13px]' : 'text-[15px] sm:text-[16px]'
-              }`}
-            >
-              {monthYearLabel}
-            </span>
-          </div>
-
-          {/* Selected Date Events */}
-          <div className="flex flex-col gap-2 flex-1">
-            {eventsOnSelectedDate.length === 0 ? (
-              <div
-                className={`flex flex-col items-center justify-center rounded-[12px] bg-[#F7F7F8] px-3 text-center ${
-                  compact ? 'py-4' : 'py-8'
-                }`}
-              >
-                <p
-                  className={`font-serif font-medium text-[#8B8B8C] ${
-                    compact ? 'text-[13px]' : 'text-[15px] sm:text-[16px]'
-                  }`}
-                >
-                  {isEn ? 'No events scheduled' : 'ไม่มีกิจกรรมในวันนี้'}
-                </p>
-              </div>
-            ) : (
-              eventsOnSelectedDate.slice(0, compact ? 2 : eventsOnSelectedDate.length).map((ev) => (
-                <div
-                  key={ev.id}
-                  className={`flex items-stretch gap-2.5 rounded-[12px] bg-[#FCEFF4] transition-colors hover:bg-[#F8E2EB] ${
-                    compact ? 'px-2.5 py-2' : 'gap-3 px-3.5 py-3'
-                  }`}
-                >
-                  <span
-                    className="w-[4px] shrink-0 rounded-full bg-[#DE5D8F]"
-                    aria-hidden="true"
-                  />
-                  <div className="flex flex-col min-w-0 flex-1 gap-0.5">
-                    <span
-                      className={`font-serif font-bold text-[#6E2643] leading-snug ${
-                        compact ? 'text-[13px] line-clamp-2 py-0.5' : 'text-[15px] sm:text-[16px]'
-                      }`}
-                    >
-                      {isEn ? ev.titleEn : ev.title}
-                    </span>
-                    <span
-                      className={`font-serif font-medium text-[#9E4266] leading-snug ${
-                        compact ? 'text-[12px]' : 'text-[13px] sm:text-[14px]'
-                      }`}
-                    >
-                      {ev.time}
-                    </span>
-                    {!compact && ev.location && (
-                      <span className="font-serif text-[12px] sm:text-[13px] text-[#8B6A78] leading-snug mt-0.5">
-                        {ev.location}
-                      </span>
-                    )}
-                  </div>
-                </div>
-              ))
-            )}
-          </div>
-        </div>
-
-        {/* Right Sub-Column: Upcoming Schedule Grouped by Date (iOS Widget Right) */}
-        <div
-          className={`flex flex-col border-t border-[#EFEFF1] h-full min-w-0 ${
-            compact
-              ? 'gap-3 pt-4 sm:border-t-0 sm:pt-0 sm:border-l sm:border-[#EFEFF1] sm:pl-4'
-              : 'gap-4 pt-5 md:border-t-0 md:pt-0 md:border-l md:border-[#EFEFF1] md:pl-7'
-          }`}
+    <div className="flex flex-col h-full bg-transparent p-4 sm:p-6 md:p-8 select-none justify-start">
+      {/* Top Header: Big Date + Stacked Day/Month/Year */}
+      <div className="flex items-center justify-center gap-5 sm:gap-6 md:gap-8 pt-2 pb-4">
+        {/* Big Date Number in Pink #D23976 */}
+        <span
+          className="font-serif leading-none font-bold tracking-tight text-center"
+          style={{
+            fontSize: 'clamp(64px, 12vw, 150px)',
+            color: '#D23976',
+            lineHeight: '0.85',
+          }}
         >
-          {upcomingGroups.length === 0 ? (
-            <div className="flex flex-col items-center justify-center flex-1 py-6 text-center">
-              <p className="font-serif text-[13px] sm:text-[14px] text-[#8B8B8C]">
-                {isEn ? 'No upcoming events' : 'ยังไม่มีกิจกรรมที่กำลังจะมาถึง'}
-              </p>
-            </div>
-          ) : (
-            upcomingGroups.map((group) => {
-              const maxPerGroup = compact ? 1 : 2;
-              const visibleEvents = group.events.slice(0, maxPerGroup);
-              const hiddenCount = group.events.length - visibleEvents.length;
+          {todayDate}
+        </span>
 
-              return (
-                <div key={group.dateKey} className="flex flex-col gap-1.5">
-                  {/* Upcoming Date Group Label (TOMORROW / THURSDAY, 2 APR) */}
-                  <button
-                    type="button"
-                    onClick={() => selectFullDate(group.year, group.month, group.day)}
-                    className={`text-left font-serif font-bold tracking-wide text-[#8B8B8C] hover:text-[#1A1C1C] transition-colors cursor-pointer w-fit ${
-                      compact ? 'text-[12px]' : 'text-[13px] sm:text-[14px]'
-                    }`}
-                  >
-                    {group.headerLabel}
-                  </button>
-
-                  {/* Tinted Event Pills */}
-                  <div className="flex flex-col gap-1.5">
-                    {visibleEvents.map((ev) => (
-                      <button
-                        key={ev.id}
-                        type="button"
-                        onClick={() => selectFullDate(group.year, group.month, group.day)}
-                        className={`w-full text-left flex items-stretch gap-2.5 rounded-[12px] bg-[#FCEFF4]/70 hover:bg-[#F8E2EB] transition-colors cursor-pointer ${
-                          compact ? 'px-2.5 py-2' : 'gap-3 px-3.5 py-2.5'
-                        }`}
-                      >
-                        <span
-                          className="w-[4px] shrink-0 rounded-full bg-[#E57DA5]"
-                          aria-hidden="true"
-                        />
-                        <div className="flex flex-col min-w-0 flex-1 gap-0.5">
-                          <span
-                            className={`font-serif font-bold text-[#6E2643] leading-snug line-clamp-1 py-0.5 ${
-                              compact ? 'text-[13px]' : 'text-[14px] sm:text-[15px]'
-                            }`}
-                          >
-                            {isEn ? ev.titleEn : ev.title}
-                          </span>
-                          <span
-                            className={`font-serif font-medium text-[#9E4266] leading-snug ${
-                              compact ? 'text-[11px] sm:text-[12px]' : 'text-[12px] sm:text-[13px]'
-                            }`}
-                          >
-                            {ev.time}
-                          </span>
-                        </div>
-                      </button>
-                    ))}
-                    {hiddenCount > 0 && (
-                      <button
-                        type="button"
-                        onClick={() => selectFullDate(group.year, group.month, group.day)}
-                        className="text-left font-serif text-[12px] font-medium text-[#8B8B8C] hover:text-[#DE5D8F] pl-1 transition-colors cursor-pointer w-fit"
-                      >
-                        {isEn
-                          ? `+${hiddenCount} more event${hiddenCount > 1 ? 's' : ''}`
-                          : `+${hiddenCount} กิจกรรมเพิ่มเติม`}
-                      </button>
-                    )}
-                  </div>
-                </div>
-              );
-            })
-          )}
+        {/* Stacked Day / Month / Year Column */}
+        <div className="flex flex-col justify-center gap-0.5 sm:gap-1 font-serif text-[#303030]">
+          <span className="text-[18px] sm:text-[24px] md:text-[28px] lg:text-[32px] font-bold leading-tight">
+            วัน{dayName}
+          </span>
+          <span className="text-[18px] sm:text-[24px] md:text-[28px] lg:text-[32px] font-bold leading-tight">
+            {monthName}
+          </span>
+          <span className="text-[18px] sm:text-[24px] md:text-[28px] lg:text-[32px] font-bold leading-tight">
+            {buddhistYear}
+          </span>
         </div>
+      </div>
+
+      {/* Events List — Transparent background with subtle gray hover */}
+      <div className="flex flex-col gap-2.5 sm:gap-3 pt-2 sm:pt-4 justify-start flex-1">
+        {displayEvents.length === 0 ? (
+          <div className="flex flex-col items-center justify-center py-10 sm:py-12 text-center">
+            <p className="font-serif text-[16px] sm:text-[18px] md:text-[20px] text-[#818181] font-bold">ไม่มีกิจกรรมในวันนี้</p>
+          </div>
+        ) : (
+          displayEvents.slice(0, 3).map((ev) => (
+            <div
+              key={ev.id}
+              className="flex items-start justify-between gap-3 sm:gap-4 p-2.5 sm:p-3.5 md:p-4 rounded-xl hover:bg-[#303030]/5 transition-colors cursor-pointer"
+            >
+              {/* Left: Asterisk Icon + Event Title */}
+              <div className="flex items-start gap-2.5 sm:gap-3.5 min-w-0 flex-1">
+                {/* Asterisk Icon */}
+                <div className="shrink-0 text-[#D23976] mt-0.5">
+                  <Asterisk className="w-7 h-7 sm:w-9 sm:h-9 md:w-12 md:h-12" strokeWidth={3.2} />
+                </div>
+
+                {/* Title */}
+                <span className="font-serif text-[15px] sm:text-[18px] md:text-[22px] lg:text-[25px] font-bold text-[#303030] leading-snug whitespace-pre-line">
+                  {ev.title}
+                </span>
+              </div>
+
+              {/* Right: Time & Location Right Aligned */}
+              <div className="flex flex-col items-end text-right shrink-0 font-serif text-[#818181] gap-0.5 pt-0.5">
+                <span className="text-[13px] sm:text-[15px] md:text-[18px] lg:text-[20px] font-bold leading-tight">
+                  {ev.time}
+                </span>
+                <span className="text-[11px] sm:text-[13px] md:text-[15px] lg:text-[17px] font-bold leading-tight">
+                  {ev.location}
+                </span>
+              </div>
+            </div>
+          ))
+        )}
       </div>
     </div>
   );

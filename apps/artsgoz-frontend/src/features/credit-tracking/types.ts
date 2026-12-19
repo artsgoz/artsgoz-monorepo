@@ -20,7 +20,6 @@ export interface Subject {
   id: string;
   code: string;
   nameKey: string;
-  nameEn?: string;
   credits: number;
   category: SubjectCategory;
   semester: number; // 1-8 (Year 1 Sem 1 = 1, Year 4 Sem 2 = 8)

@@ -13,7 +13,6 @@ export interface ClubAchievement {
 
 export interface Club {
   id: string;
-  slug?: string;
   nameKey: string;
   categoryKey: string;
   descriptionKey: string;
@@ -27,5 +26,4 @@ export interface Club {
   galleryImages?: string[];
   activities?: ClubActivity[];
   achievements?: ClubAchievement[];
-  isRaw?: boolean;
 }

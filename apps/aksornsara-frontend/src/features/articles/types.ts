@@ -1,6 +1,5 @@
 export interface ArticleSummary {
   id: string;
-  slug?: string;
   title: string;
   year: string;
   date: string;

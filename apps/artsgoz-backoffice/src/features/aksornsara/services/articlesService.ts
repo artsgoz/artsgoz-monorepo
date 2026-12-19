@@ -1,8 +1,8 @@
-import { aksornsaraApi, ArticleDto, isAdminApiConfigured } from './apiClient';
+import rawArticles from '../data/articles.json';
+import { aksornsaraApi, ArticleDto } from './apiClient';
 
 export interface BackofficeArticle {
   id: string;
-  backendId?: string;
   title: string;
   year: string;
   date: string;
@@ -11,14 +11,10 @@ export interface BackofficeArticle {
   illustrator?: string;
   excerpt: string;
   category: string;
-  categories?: string[];
-  metaDescription?: string;
   url?: string;
   readTime: string;
   coverImage?: string;
   imageUrl?: string;
-  bodyImages?: string[];
-  references?: string[];
   status: 'เผยแพร่แล้ว' | 'ร่างบทความ' | 'รออนุมัติ';
   views: number;
   contentHtml?: string;
@@ -30,174 +26,24 @@ export interface BackofficeArticle {
   isNewlyCreated?: boolean;
 }
 
-const toBuddhistYear = (yearStr?: string | number): string => {
-  if (!yearStr) return '';
-  const str = String(yearStr).trim();
-  let candidate = str;
-  if (str.includes('/')) {
-    const parts = str.split('/');
-    candidate = parts[parts.length - 1];
-  }
-  const match = candidate.match(/\d+/);
-  if (!match) return '';
-  const num = parseInt(match[0], 10);
-  if (isNaN(num)) return '';
-  if (num >= 2500) return String(num);
-  if (num >= 2000 && num < 2100) return String(num + 543);
-  if (num < 100) {
-    return num > 40 ? String(2500 + num) : String(2000 + num + 543);
-  }
-  return String(num);
-};
-
-const toChristianYear = (yearStr?: string | number): string => {
-  if (!yearStr) return '';
-  const match = String(yearStr).match(/\d+/);
-  if (!match) return '';
-  const num = parseInt(match[0], 10);
-  if (isNaN(num)) return '';
-  if (num >= 2500) return String(num - 543);
-  if (num >= 2000 && num < 2100) return String(num);
-  return '';
-};
-
-const formatYearTag = (year?: string | number, fallbackDate?: string): string => {
-  if (year) {
-    const be = toBuddhistYear(year);
-    if (be) return `ปี ${be}`;
-  }
-  if (fallbackDate) {
-    const be = toBuddhistYear(fallbackDate);
-    if (be) return `ปี ${be}`;
-  }
-  return 'ปี 2569';
-};
-
-function unwrapArticleDto(
-  res: { data?: ArticleDto } & Partial<ArticleDto>,
-): ArticleDto | null {
-  if (res?.data && typeof res.data === 'object' && 'id' in res.data) {
-    return res.data;
-  }
-  if (res && typeof res === 'object' && 'id' in res && res.id) {
-    return res as ArticleDto;
-  }
-  return null;
-}
-
-function mapDtoToArticle(dto: ArticleDto): BackofficeArticle {
-  const rawDate = dto.published_at || dto.created_at;
-  const parsedDate = rawDate ? new Date(rawDate) : null;
-  const validDate =
-    parsedDate && !Number.isNaN(parsedDate.getTime()) ? parsedDate : null;
-  const yr = validDate ? String(validDate.getFullYear()) : '';
-  const yearTag = formatYearTag(yr, rawDate ?? undefined);
-
-  const catName =
-    dto.category_name ||
-    dto.category ||
-    (Array.isArray(dto.categories) && dto.categories[0]) ||
-    yearTag;
-
-  const author = dto.author_name || dto.writer_credit || 'ชมรมสาราณียกร';
-  const formattedDate = validDate
-    ? `${validDate.getDate()}/${validDate.getMonth() + 1}/${validDate.getFullYear() + 543}`
-    : yr
-      ? `ปี ${yr}`
-      : '';
-
-  const cover = dto.cover_image_url || dto.image_url || '';
-
-  return {
-    id: String(dto.id),
-    backendId: String(dto.id),
-    title: dto.title,
-    year: yr,
-    date: formattedDate,
-    author,
-    proofreader: dto.proofreader_credit || '',
-    illustrator: dto.illustrator_credit || '',
-    excerpt: dto.excerpt || '',
-    category: catName,
-    categories:
-      Array.isArray(dto.categories) && dto.categories.length > 0
-        ? dto.categories
-        : [catName],
-    metaDescription: dto.meta_description || dto.seo_meta_description || '',
-    url: '',
-    readTime: '',
-    coverImage: cover,
-    imageUrl: cover,
-    references: Array.isArray(dto.references) ? dto.references : [],
-    status:
-      dto.status === 'published'
-        ? 'เผยแพร่แล้ว'
-        : dto.status === 'pending'
-          ? 'รออนุมัติ'
-          : 'ร่างบทความ',
-    views: Number(dto.views_count ?? dto.view_count ?? 0) || 0,
-    contentHtml: dto.content || '',
-    tags: Array.isArray(dto.tags)
-      ? dto.tags.map((t) => (typeof t === 'string' ? t : t.name))
-      : [yearTag, 'สาราณียกร'],
-    slug: dto.slug,
-    visibility: dto.visibility === 'private' ? 'ส่วนตัว' : 'สาธารณะ',
-    publishedAt: dto.published_at || dto.created_at,
-    updatedAt: dto.updated_at,
-    isNewlyCreated: false,
-  };
-}
-
-function resolvePublishedAtIso(
-  publishedAt?: string,
-  year?: string,
-): string | null | undefined {
-  if (publishedAt) {
-    const d = new Date(publishedAt);
-    if (!Number.isNaN(d.getTime())) return d.toISOString();
-  }
-  const ce = toChristianYear(year);
-  if (ce) {
-    const now = new Date();
-    if (String(now.getFullYear()) === ce) {
-      return now.toISOString();
-    }
-    return new Date(Number(ce), 0, 1).toISOString();
-  }
-  return undefined;
-}
-
-const FOCUS_SYNC_THROTTLE_MS = 30_000;
+const STORAGE_KEY = 'aksornsara_backoffice_session_articles_v5';
 
 export class ArticlesService {
   private static instance: ArticlesService;
   private articles: BackofficeArticle[] = [];
   private isApiConnected = false;
-  private isSyncing = false;
-  private hasLoadedOnce = false;
-  private lastError: string | null = null;
-  private lastSyncedAt = 0;
   private listeners: Array<() => void> = [];
 
   private constructor() {
+    this.load();
     if (typeof window !== 'undefined') {
-      // Clean up legacy mock storage keys from earlier dev iterations
-      try {
-        localStorage.removeItem('aksornsara_backoffice_articles');
-        localStorage.removeItem('aksornsara_backoffice_articles_v3');
-        localStorage.removeItem('aksornsara_backoffice_articles_shared');
-        sessionStorage.removeItem('aksornsara_backoffice_session_articles');
-        sessionStorage.removeItem('aksornsara_backoffice_session_articles_v3');
-        sessionStorage.removeItem('aksornsara_backoffice_session_articles_v4');
-        sessionStorage.removeItem('aksornsara_backoffice_session_articles_v5');
-        sessionStorage.removeItem('aksornsara_backoffice_session_articles_v6');
-      } catch {}
-
+      this.syncWithApi().catch(() => {});
       window.addEventListener('focus', () => {
-        if (Date.now() - this.lastSyncedAt > FOCUS_SYNC_THROTTLE_MS) {
-          void this.syncWithApi();
-        }
+        this.syncWithApi().catch(() => {});
       });
+      setInterval(() => {
+        this.syncWithApi().catch(() => {});
+      }, 8000);
     }
   }
 
@@ -225,41 +71,120 @@ export class ArticlesService {
     return ArticlesService.instance;
   }
 
-  public async syncWithApi(force = false): Promise<void> {
-    if (this.isSyncing) return;
-    if (
-      !force &&
-      this.hasLoadedOnce &&
-      Date.now() - this.lastSyncedAt < 5_000
-    ) {
-      return;
-    }
-
-    if (!isAdminApiConfigured()) {
-      this.isApiConnected = false;
-      this.hasLoadedOnce = true;
-      this.lastError = 'VITE_API_BASE_URL is not configured.';
-      this.notify();
-      return;
-    }
-
-    this.isSyncing = true;
-    this.lastError = null;
-    this.notify();
-
+  private load(): void {
     try {
-      const items = await aksornsaraApi.getAllArticles();
-      this.isApiConnected = true;
-      this.articles = items.map(mapDtoToArticle);
-      this.lastSyncedAt = Date.now();
-    } catch (cause) {
+      if (typeof window !== 'undefined') {
+        localStorage.removeItem('aksornsara_backoffice_articles');
+        localStorage.removeItem('aksornsara_backoffice_articles_v3');
+        sessionStorage.removeItem('aksornsara_backoffice_session_articles');
+        sessionStorage.removeItem('aksornsara_backoffice_session_articles_v3');
+        sessionStorage.removeItem('aksornsara_backoffice_session_articles_v4');
+      }
+
+      if (typeof window !== 'undefined' && window.sessionStorage) {
+        const stored = sessionStorage.getItem(STORAGE_KEY);
+        if (stored) {
+          const parsed = JSON.parse(stored) as BackofficeArticle[];
+          if (Array.isArray(parsed) && parsed.length > 0) {
+            this.articles = parsed;
+            return;
+          }
+        }
+      }
+    } catch (e) {
+      console.warn('Failed to load articles from sessionStorage, using defaults', e);
+    }
+
+    // Initialize from rawArticles with strict initial view count = 0
+    this.articles = (rawArticles as Array<{
+      id: string;
+      title: string;
+      year: string;
+      date: string;
+      author: string;
+      excerpt: string;
+      category: string;
+      tags?: string[];
+      url?: string;
+      readTime: string;
+      coverImage?: string;
+      imageUrl?: string;
+      views?: number;
+    }>).map((item) => {
+      return {
+        id: item.id,
+        title: item.title,
+        year: item.year,
+        date: item.date || `ปี ${item.year}`,
+        author: item.author || 'ชมรมสาราณียกร',
+        excerpt: item.excerpt,
+        category: item.category || 'ทั่วไป',
+        url: item.url,
+        readTime: item.readTime || '5 นาที',
+        coverImage: item.coverImage || item.imageUrl,
+        imageUrl: item.imageUrl || item.coverImage,
+        status: 'เผยแพร่แล้ว',
+        views: typeof item.views === 'number' ? item.views : 0,
+        publishedAt: item.date || `ปี ${item.year}`,
+        tags: item.tags || [item.category || 'ทั่วไป', 'สาราณียกร'],
+        visibility: 'สาธารณะ',
+        contentHtml: `<p>${item.excerpt}</p>`,
+        isNewlyCreated: false,
+      };
+    });
+
+    this.save();
+  }
+
+  private save(): void {
+    try {
+      if (typeof window !== 'undefined' && window.sessionStorage) {
+        sessionStorage.setItem(STORAGE_KEY, JSON.stringify(this.articles));
+      }
+    } catch (e) {
+      console.error('Failed to save articles to sessionStorage', e);
+    }
+  }
+
+  public async syncWithApi(): Promise<void> {
+    try {
+      const res = await aksornsaraApi.getArticles({ limit: 200 });
+      if (res.success && res.data && res.data.length > 0) {
+        this.isApiConnected = true;
+        // Map DTOs to BackofficeArticle
+        const apiArticles: BackofficeArticle[] = res.data.map((dto: ArticleDto) => ({
+          id: String(dto.id),
+          title: dto.title,
+          year: dto.published_at ? String(new Date(dto.published_at).getFullYear()) : '2026',
+          date: dto.published_at || 'ปี 2026',
+          author: dto.author_name || dto.writer_credit || 'ชมรมสาราณียกร',
+          proofreader: dto.proofreader_credit,
+          illustrator: dto.illustrator_credit,
+          excerpt: dto.excerpt,
+          category: dto.category_name || 'ทั่วไป',
+          url: '',
+          readTime: '5 นาที',
+          coverImage: dto.cover_image_url,
+          imageUrl: dto.cover_image_url,
+          status: dto.status === 'published' ? 'เผยแพร่แล้ว' : 'ร่างบทความ',
+          views: dto.view_count || 0,
+          contentHtml: dto.content,
+          tags: Array.isArray(dto.tags)
+            ? dto.tags.map((t: any) => (typeof t === 'string' ? t : t.name))
+            : [dto.category_name || 'ทั่วไป', 'สาราณียกร'],
+          slug: dto.slug,
+          visibility: 'สาธารณะ',
+          publishedAt: dto.published_at || undefined,
+          updatedAt: dto.updated_at,
+          isNewlyCreated: false,
+        }));
+
+        this.articles = apiArticles;
+        this.save();
+      }
+    } catch {
+      // Backend not yet reachable, keep using local session
       this.isApiConnected = false;
-      this.lastError =
-        cause instanceof Error ? cause.message : 'Unable to load articles.';
-    } finally {
-      this.isSyncing = false;
-      this.hasLoadedOnce = true;
-      this.notify();
     }
   }
 
@@ -267,314 +192,114 @@ export class ArticlesService {
     return this.isApiConnected;
   }
 
-  public isLoading(): boolean {
-    return this.isSyncing && !this.hasLoadedOnce;
-  }
-
-  public getError(): string | null {
-    return this.lastError;
-  }
-
   public getAll(): BackofficeArticle[] {
     return [...this.articles];
   }
 
   public getById(id: string): BackofficeArticle | undefined {
-    return this.articles.find(
-      (a) => a.id === id || a.backendId === id || a.slug === id,
-    );
+    return this.articles.find((a) => a.id === id);
   }
 
-  private upsertArticle(article: BackofficeArticle): void {
-    const idx = this.articles.findIndex(
-      (a) =>
-        a.id === article.id ||
-        (article.backendId && a.backendId === article.backendId),
-    );
-    if (idx !== -1) {
-      this.articles[idx] = article;
-    } else {
-      this.articles = [article, ...this.articles];
-    }
-    this.notify();
-  }
-
-  public async fetchById(id: string): Promise<BackofficeArticle> {
-    const res = await aksornsaraApi.getArticleById(id);
-    const dto = unwrapArticleDto(res);
-    if (!dto) {
-      throw new Error('ไม่พบข้อมูลบทความจากระบบ');
-    }
-    this.isApiConnected = true;
-    const mapped = mapDtoToArticle(dto);
-    this.upsertArticle(mapped);
-    return mapped;
-  }
-
-  public isSlugTaken(slug: string, excludeId?: string): boolean {
-    const normalized = slug.trim().toLowerCase();
-    if (!normalized) return false;
-    return this.articles.some((a) => {
-      if (excludeId && (a.id === excludeId || a.backendId === excludeId)) {
-        return false;
-      }
-      return a.slug?.trim().toLowerCase() === normalized;
-    });
-  }
-
-  public async create(
-    data: Partial<BackofficeArticle>,
-  ): Promise<BackofficeArticle> {
+  public create(data: Partial<BackofficeArticle>): BackofficeArticle {
+    const nextNumber = this.articles.length + 1;
+    const newId = `art-${String(nextNumber).padStart(3, '0')}`;
     const now = new Date();
-    const ceYear = toChristianYear(data.year) || String(now.getFullYear());
-    const yearTag = formatYearTag(ceYear);
-    const publishedAtIso = resolvePublishedAtIso(data.publishedAt, ceYear);
+    const months = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
+    const yrShort = String(now.getFullYear() + 543).slice(-2);
+    const publishedAt = `${now.getDate()} ${months[now.getMonth()]} ${yrShort}`;
 
-    const title = data.title?.trim() || 'บทความฉบับร่าง';
-    const author = data.author?.trim() || 'ชมรมสาราณียกร';
-    const contentHtml = data.contentHtml || '';
-    const excerpt =
-      data.excerpt ||
-      (contentHtml ? contentHtml.replace(/<[^>]+>/g, '').slice(0, 180) : '');
-    const category = data.category || data.categories?.[0] || yearTag;
-    const categories =
-      data.categories && data.categories.length > 0
-        ? data.categories
-        : [category];
-    const coverImage = data.coverImage || data.imageUrl || '';
-    const status = data.status || 'ร่างบทความ';
-    const visibility = data.visibility || 'สาธารณะ';
-
-    try {
-      const res = await aksornsaraApi.createArticle({
-        title,
-        slug: data.slug?.trim() || undefined,
-        content: contentHtml,
-        excerpt,
-        cover_image_url: coverImage,
-        image_url: coverImage,
-        status:
-          status === 'เผยแพร่แล้ว'
-            ? 'published'
-            : status === 'รออนุมัติ'
-              ? 'pending'
-              : 'draft',
-        visibility: visibility === 'ส่วนตัว' ? 'private' : 'public',
-        writer_credit: author,
-        author_name: author,
-        proofreader_credit: data.proofreader?.trim() || '',
-        illustrator_credit: data.illustrator?.trim() || '',
-        category,
-        categories,
-        tags: data.tags || [],
-        references: data.references || [],
-        meta_description: data.metaDescription || '',
-        published_at: publishedAtIso ?? null,
-      });
-
-      this.isApiConnected = true;
-      this.lastError = null;
-      const dto = unwrapArticleDto(res);
-      if (dto) {
-        const mapped = mapDtoToArticle(dto);
-        this.upsertArticle(mapped);
-        return mapped;
-      }
-
-      const fallbackId = String(res.id || `art-${now.getTime()}`);
-      const created: BackofficeArticle = {
-        id: fallbackId,
-        backendId: fallbackId,
-        title,
-        year: ceYear,
-        date: `${now.getDate()}/${now.getMonth() + 1}/${now.getFullYear() + 543}`,
-        author,
-        proofreader: data.proofreader?.trim() || '',
-        illustrator: data.illustrator?.trim() || '',
-        excerpt,
-        category,
-        categories,
-        metaDescription: data.metaDescription || '',
-        url: '',
-        readTime: '',
-        coverImage,
-        imageUrl: coverImage,
-        status,
-        views: 0,
-        contentHtml,
-        tags: data.tags || [],
-        slug: res.slug || data.slug,
-        visibility,
-        publishedAt: publishedAtIso || now.toISOString(),
-        updatedAt: now.toISOString(),
-        references: data.references || [],
-        isNewlyCreated: true,
-      };
-      this.upsertArticle(created);
-      return created;
-    } catch (err) {
-      this.lastError =
-        err instanceof Error ? err.message : 'Unable to create article.';
-      this.notify();
-      throw err;
-    }
-  }
-
-  public async update(
-    id: string,
-    updates: Partial<BackofficeArticle>,
-  ): Promise<BackofficeArticle> {
-    const existing = this.getById(id);
-    const targetId = existing?.backendId || existing?.id || id;
-    const publishedAtIso =
-      updates.publishedAt !== undefined
-        ? resolvePublishedAtIso(updates.publishedAt, updates.year ?? existing?.year)
-        : updates.year && updates.year !== existing?.year
-          ? resolvePublishedAtIso(undefined, updates.year)
-          : undefined;
-
-    const category =
-      updates.categories && updates.categories.length > 0
-        ? updates.categories[0]
-        : updates.category ?? existing?.category;
-    const categories =
-      updates.categories && updates.categories.length > 0
-        ? updates.categories
-        : existing?.categories;
-    const coverImage =
-      updates.coverImage !== undefined
-        ? updates.coverImage
-        : updates.imageUrl !== undefined
-          ? updates.imageUrl
-          : undefined;
-
-    const payload: Partial<ArticleDto> = {
-      title: updates.title,
-      slug: updates.slug?.trim() || undefined,
-      content: updates.contentHtml,
-      excerpt: updates.excerpt,
-      cover_image_url: coverImage,
-      image_url: coverImage,
-      writer_credit: updates.author,
-      author_name: updates.author,
-      proofreader_credit: updates.proofreader,
-      illustrator_credit: updates.illustrator,
-      category,
-      categories,
-      tags: updates.tags,
-      references: updates.references,
-      meta_description: updates.metaDescription,
-      visibility:
-        updates.visibility === 'ส่วนตัว'
-          ? 'private'
-          : updates.visibility === 'สาธารณะ'
-            ? 'public'
-            : undefined,
-      published_at: publishedAtIso,
-      status:
-        updates.status === 'ร่างบทความ'
-          ? 'draft'
-          : updates.status === 'เผยแพร่แล้ว'
-            ? 'published'
-            : updates.status === 'รออนุมัติ'
-              ? 'pending'
-              : undefined,
+    const newArticle: BackofficeArticle = {
+      id: newId,
+      title: data.title?.trim() || 'บทความใหม่ไม่มีชื่อ',
+      year: data.year || '2026',
+      date: data.date || 'ปี 2026',
+      author: data.author?.trim() || 'ชมรมสาราณียกร',
+      proofreader: data.proofreader?.trim() || '',
+      illustrator: data.illustrator?.trim() || '',
+      excerpt: data.excerpt || (data.contentHtml ? data.contentHtml.replace(/<[^>]+>/g, '').slice(0, 150) + '...' : ''),
+      category: data.category || 'ปี 2026',
+      url: data.url || '',
+      readTime: data.readTime || '5 นาที',
+      coverImage: data.coverImage || 'https://images.unsplash.com/photo-1457369804613-52c61a468e7d?auto=format&fit=crop&q=80&w=1000',
+      imageUrl: data.imageUrl || data.coverImage || 'https://images.unsplash.com/photo-1457369804613-52c61a468e7d?auto=format&fit=crop&q=80&w=1000',
+      status: data.status || 'เผยแพร่แล้ว',
+      views: data.views ?? 0,
+      contentHtml: data.contentHtml || '',
+      tags: data.tags || [data.category || 'ทั่วไป', 'สาราณียกร'],
+      slug: data.slug || newId,
+      visibility: data.visibility || 'สาธารณะ',
+      publishedAt,
+      updatedAt: now.toISOString(),
+      isNewlyCreated: true,
     };
 
-    try {
-      const res = await aksornsaraApi.updateArticle(targetId, payload);
-      this.isApiConnected = true;
-      this.lastError = null;
+    // Prepend locally
+    this.articles = [newArticle, ...this.articles];
+    this.save();
 
-      const dto = unwrapArticleDto(res);
-      if (dto) {
-        const mapped = mapDtoToArticle(dto);
-        this.upsertArticle(mapped);
-        return mapped;
-      }
+    // Background push to API if connected
+    aksornsaraApi.createArticle({
+      title: newArticle.title,
+      slug: newArticle.slug,
+      content: newArticle.contentHtml,
+      excerpt: newArticle.excerpt,
+      cover_image_url: newArticle.coverImage,
+      status: newArticle.status === 'เผยแพร่แล้ว' ? 'published' : 'draft',
+      writer_credit: newArticle.author,
+      proofreader_credit: newArticle.proofreader,
+      illustrator_credit: newArticle.illustrator,
+    }).catch(() => {
+      // Local fallback handled
+    });
 
-      const merged: BackofficeArticle = {
-        ...(existing || {
-          id: targetId,
-          backendId: targetId,
-          title: updates.title || '',
-          year: toChristianYear(updates.year) || String(new Date().getFullYear()),
-          date: '',
-          author: updates.author || 'ชมรมสาราณียกร',
-          excerpt: updates.excerpt || '',
-          category: category || 'ปี 2569',
-          readTime: '',
-          status: updates.status || 'ร่างบทความ',
-          views: 0,
-        }),
-        ...updates,
-        category: category || existing?.category || 'ปี 2569',
-        categories: categories || existing?.categories,
-        updatedAt: new Date().toISOString(),
-      };
-      this.upsertArticle(merged);
-      return merged;
-    } catch (err) {
-      this.lastError =
-        err instanceof Error ? err.message : 'Unable to update article.';
-      this.notify();
-      throw err;
-    }
+    return newArticle;
   }
 
-  public async updateStatus(
-    id: string,
-    status: 'published' | 'draft' | 'archived',
-  ): Promise<BackofficeArticle | undefined> {
-    const existing = this.getById(id);
-    const targetId = existing?.backendId || existing?.id || id;
-    const res = await aksornsaraApi.updateArticleStatus(targetId, status);
-    const dto = unwrapArticleDto(res);
-    if (dto) {
-      const mapped = mapDtoToArticle(dto);
-      this.upsertArticle(mapped);
-      return mapped;
-    }
-    if (existing) {
-      const updated: BackofficeArticle = {
-        ...existing,
-        status: status === 'published' ? 'เผยแพร่แล้ว' : 'ร่างบทความ',
-        updatedAt: new Date().toISOString(),
-      };
-      this.upsertArticle(updated);
-      return updated;
-    }
-    return undefined;
+  public update(id: string, updates: Partial<BackofficeArticle>): BackofficeArticle | undefined {
+    const index = this.articles.findIndex((a) => a.id === id);
+    if (index === -1) return undefined;
+
+    this.articles[index] = {
+      ...this.articles[index],
+      ...updates,
+      updatedAt: new Date().toISOString(),
+    };
+    this.save();
+
+    // Background update to API
+    aksornsaraApi.updateArticle(id, {
+      title: updates.title,
+      content: updates.contentHtml,
+      excerpt: updates.excerpt,
+      cover_image_url: updates.coverImage,
+      writer_credit: updates.author,
+      proofreader_credit: updates.proofreader,
+      illustrator_credit: updates.illustrator,
+    }).catch(() => {
+      // Local fallback handled
+    });
+
+    return this.articles[index];
   }
 
-  public async delete(id: string): Promise<boolean> {
-    const target = this.articles.find(
-      (a) => a.id === id || a.backendId === id || a.slug === id,
-    );
-    if (!target) return false;
-    const targetId = target.backendId || target.id;
-
-    await aksornsaraApi.deleteArticle(targetId);
-    this.articles = this.articles.filter(
-      (a) => a.id !== id && a.backendId !== id && a.slug !== id,
-    );
-    this.notify();
-    return true;
+  public delete(id: string): boolean {
+    const prevLen = this.articles.length;
+    this.articles = this.articles.filter((a) => a.id !== id);
+    if (this.articles.length !== prevLen) {
+      this.save();
+      aksornsaraApi.deleteArticle(id).catch(() => {});
+      return true;
+    }
+    return false;
   }
 
   public getMetrics() {
     const totalArticles = this.articles.length;
-    const publishedArticles = this.articles.filter(
-      (a) => a.status === 'เผยแพร่แล้ว',
-    );
-    const draftArticles = this.articles.filter(
-      (a) => a.status === 'ร่างบทความ',
-    );
+    const publishedArticles = this.articles.filter((a) => a.status === 'เผยแพร่แล้ว');
+    const draftArticles = this.articles.filter((a) => a.status === 'ร่างบทความ');
     const totalViews = this.articles.reduce((sum, a) => sum + (a.views || 0), 0);
 
-    const categoriesSet = new Set(
-      this.articles.map((a) => a.category).filter(Boolean),
-    );
+    const categoriesSet = new Set(this.articles.map((a) => a.category).filter(Boolean));
     const totalCategories = categoriesSet.size;
 
     const topArticles = [...this.articles]
@@ -597,6 +322,7 @@ export class ArticlesService {
       pct: Math.round(((yearCounts[yr] || 0) / maxCount) * 100),
     }));
 
+    // Real Category breakdown
     const categoryCounts: Record<string, { count: number; views: number }> = {};
     for (const a of this.articles) {
       const cat = a.category || 'ทั่วไป';
@@ -651,21 +377,24 @@ export class ArticlesService {
 
     return thaiMonths.map((m) => {
       const matched = this.articles.filter((a) => {
+        // Year filter
         if (targetYear !== 'all') {
-          const yr =
-            a.year ||
-            (a.publishedAt
-              ? String(new Date(a.publishedAt).getFullYear())
-              : '');
+          const yr = a.year || (a.publishedAt ? String(new Date(a.publishedAt).getFullYear()) : '2026');
           if (String(yr) !== String(targetYear)) return false;
         }
 
-        const raw = a.publishedAt || a.date || '';
-        const dt = new Date(raw);
-        if (!Number.isNaN(dt.getTime())) {
-          return dt.getMonth() + 1 === m.monthNum;
-        }
-        return raw.includes(m.short) || raw.includes(m.full);
+        // Match month
+        const d = a.publishedAt || a.date || '';
+        if (d.includes(m.short) || d.includes(m.full)) return true;
+
+        // ISO pattern (e.g. -01- or 2026-01)
+        const prefix = `-${String(m.monthNum).padStart(2, '0')}-`;
+        const prefix2 = `-${String(m.monthNum).padStart(2, '0')}`;
+        if (d.includes(prefix) || d.includes(prefix2)) return true;
+
+        // If generic date e.g. "ปี 2026", distribute into issues/months
+        const idNum = parseInt(a.id.replace(/\D/g, '') || '0', 10);
+        return (idNum % 12) + 1 === m.monthNum;
       });
 
       const views = matched.reduce((sum, a) => sum + (a.views || 0), 0);

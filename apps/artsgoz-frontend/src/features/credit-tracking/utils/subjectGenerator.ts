@@ -100,7 +100,6 @@ export function generateSubjectsForProfile(majorKeyRaw: string, minorKeyRaw: str
         id: `major-${index}-${c.code}`,
         code: c.code,
         nameKey: c.nameTh,
-        nameEn: c.nameEn,
         credits: c.credits || 3,
         category: 'categories.major',
         // Store the canonical group key; display label is resolved in PlannerView
@@ -139,7 +138,6 @@ export function generateSubjectsForProfile(majorKeyRaw: string, minorKeyRaw: str
         id: `minor-${index}-${c.code}`,
         code: c.code,
         nameKey: c.nameTh,
-        nameEn: c.nameEn,
         credits: c.credits || 3,
         category: 'categories.minor',
         group: groupKey,
@@ -254,9 +252,7 @@ export function getGroupLabel(groupKey: string): string {
     case 'minor-required-elective': return 'วิชาบังคับเลือก';
     case 'minor-elective': return 'วิชาเลือก';
     case 'planner.groups.basic.g1': return 'กลุ่มวิชาพื้นฐานอักษรศาสตร์';
-    case 'planner.groups.general.g1': return '1. วิชาการศึกษาทั่วไป 12 หน่วยกิต (จากกลุ่มวิชาสังคมศาสตร์ มนุษยศาสตร์ วิทยาศาสตร์ คณิตศาสตร์ และสหศาสตร์)';
-    case 'planner.groups.general.g2': return '2. วิชาการศึกษาทั่วไป กลุ่มภาษาต่างประเทศ 12 หน่วยกิต';
-    case 'planner.groups.general.g3': return '3. วิชาการศึกษาทั่วไปกลุ่มพิเศษ 6 หน่วยกิต';
+    case 'planner.groups.general.g1': return 'กลุ่มวิชาการศึกษาทั่วไป';
     case 'planner.groups.free.g1': return 'วิชาเลือกเสรี';
     default: return groupKey;
   }

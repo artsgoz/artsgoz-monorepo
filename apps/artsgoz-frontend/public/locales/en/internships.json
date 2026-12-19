@@ -15,28 +15,7 @@
     "french": "French",
     "korean": "Korean",
     "german": "German",
-    "english": "English",
-    "drama": "Dramatic Arts"
-  },
-  "saved_only": "Saved",
-  "category_label": "Category",
-  "search_category_placeholder": "Search category...",
-  "filter_popover_title": "Filter & Sort",
-  "reset_filters": "Reset filters",
-  "tabs": {
-    "open": "Open Internships",
-    "review": "Internship Reviews"
-  },
-  "detail": {
-    "company_label": "Company / Organization",
-    "category_label": "Category",
-    "description_label": "Job Description",
-    "review_label": "Internship Review",
-    "reviewer_label": "Reviewer",
-    "date_label": "Period",
-    "rating_label": "Rating",
-    "bookmark_save": "Save for later",
-    "bookmark_saved": "Saved"
+    "english": "English"
   },
   "open": {
     "title": "Find Internships\nfor Students",
@@ -59,10 +38,7 @@
     "detail5": "Accepting students interested in Korean media who can translate dialogues and subtitles.",
     "pos6": "German Linguistics Assistant",
     "co6": "Goethe-Institut Thailand",
-    "detail6": "Accepting interns to assist in teaching and developing German language learning materials.",
-    "pos7": "Stage Production & Arts Event Intern",
-    "co7": "Contemporary Performing Arts Center",
-    "detail7": "Seeking interns to assist with stage production coordination, rehearsal scheduling, and event communications for contemporary theatre performances."
+    "detail6": "Accepting interns to assist in teaching and developing German language learning materials."
   },
   "reviews": {
     "title": "Internship Reviews",
@@ -97,12 +73,7 @@
     "co6": "Goethe-Institut Thailand",
     "excerpt6": "I helped plan lessons and produce learning materials. This experience confirmed that I want to work in education.",
     "author6": "4th Year German Major",
-    "date6": "Jan 2025",
-    "pos7": "Stage Management Intern",
-    "co7": "Contemporary Performing Arts Center",
-    "excerpt7": "Hands-on backstage experience from technical rehearsals through live performances. The crew welcomed new ideas and systematically taught lighting and sound coordination.",
-    "author7": "4th Year Dramatic Arts Major",
-    "date7": "Dec 2024"
+    "date6": "Jan 2025"
   },
   "quick_access": {
     "menus": {

@@ -14,10 +14,10 @@ export function ClubCard({ club }: ClubCardProps) {
   const content = (
     <div className="flex flex-col items-start w-[244px] h-[124px] p-[16px] gap-[6px] shrink-0 rounded-[8px] bg-[var(--color-background-subtler,#F7F8F9)] z-10 shadow-sm min-w-0">
       <h3 className="text-black font-serif text-[18px] font-bold leading-[24px] line-clamp-1 w-full truncate">
-        {club.isRaw ? club.nameKey : t(club.nameKey)}
+        {t(club.nameKey)}
       </h3>
       <p className="text-[var(--color-text-subtle,#6D6D6D)] font-serif text-[13px] font-normal leading-[18px] line-clamp-3 overflow-hidden break-words w-full">
-        {club.isRaw ? club.descriptionKey : t(club.descriptionKey)}
+        {t(club.descriptionKey)}
       </p>
     </div>
   );

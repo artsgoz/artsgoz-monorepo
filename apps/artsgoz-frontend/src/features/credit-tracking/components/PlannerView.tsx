@@ -1,7 +1,7 @@
-import { useState, useMemo, useEffect } from 'react';
+import { useState, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ChevronDown, Plus, Trash2, Check, X, Sparkles } from 'lucide-react';
-import type { Subject, SubjectCategory, AcademicProfile, CategoryProgress } from '../types.js';
+import type { Subject, SubjectCategory, AcademicProfile } from '../types.js';
 import { SystemBanner } from '../../../components/SystemBanner/index.js';
 import { motion, AnimatePresence } from 'framer-motion';
 import { getMajorGroups, getMinorGroups, getGroupLabel } from '../utils/subjectGenerator.js';
@@ -12,7 +12,6 @@ interface PlannerViewProps {
   onAddSubject: (newSubject: Subject) => void;
   onDeleteSubject: (id: string) => void;
   profile: AcademicProfile;
-  progressList?: CategoryProgress[];
   onConfirmPlan?: () => void;
 }
 
@@ -22,40 +21,9 @@ export function PlannerView({
   onAddSubject,
   onDeleteSubject,
   profile,
-  progressList = [],
   onConfirmPlan,
 }: PlannerViewProps) {
-  const { t, i18n } = useTranslation('credit_tracking');
-  const isEn = i18n.language?.startsWith('en');
-
-  // Collapse/Expand state for category accordions (defaults to expanded)
-  const [expandedCategories, setExpandedCategories] = useState<Record<string, boolean>>({});
-
-  // Mobile Total Credits Breakdown Modal (Figma 8843:52761)
-  const [showCreditsModal, setShowCreditsModal] = useState(false);
-
-  useEffect(() => {
-    if (!showCreditsModal) return;
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setShowCreditsModal(false);
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [showCreditsModal]);
-
-  const toggleCategory = (cat: string) => {
-    setExpandedCategories((prev) => ({
-      ...prev,
-      [cat]: prev[cat] === false ? true : false,
-    }));
-  };
-
-  const isCategoryExpanded = (cat: string): boolean => {
-    return expandedCategories[cat] !== false;
-  };
-
-  const totalCompleted = progressList.reduce((sum, item) => sum + item.completed, 0);
-  const totalRequired = progressList.reduce((sum, item) => sum + item.required, 0);
+  const { t } = useTranslation('credit_tracking');
 
   // Collapse/Expand state for sub-groups (defaults to expanded unless false)
   const [expandedGroups, setExpandedGroups] = useState<Record<string, boolean>>(() => {
@@ -202,11 +170,7 @@ export function PlannerView({
     },
     {
       category: 'categories.general',
-      groups: [
-        'planner.groups.general.g1',
-        'planner.groups.general.g2',
-        'planner.groups.general.g3',
-      ],
+      groups: ['planner.groups.general.g1'],
     },
     {
       category: 'categories.free',
@@ -253,27 +217,27 @@ export function PlannerView({
       return (
         <div
           key={sub.id}
-          className="grid grid-cols-[20px_68px_1fr] sm:grid-cols-[20px_86px_1fr] gap-x-2.5 sm:gap-x-5 items-start py-3 bg-[#FFF5F7] rounded-[6px] px-2 border border-[#D52048]/10 animate-fade-in min-w-0"
+          className="grid grid-cols-[20px_90px_1fr] gap-x-6 items-start py-3.5 bg-[#FFF5F7] rounded-[6px] px-2 border border-[#D52048]/10 animate-fade-in min-w-0"
         >
           <span></span>
-          <span className="font-mono text-[#D52048] text-[13.5px] sm:text-[15.5px] font-bold pt-0.5">
+          <span className="font-mono text-[#D52048] text-[16px] font-bold pt-0.5">
             {sub.code}
           </span>
-          <div className="flex flex-col sm:flex-row justify-between items-start gap-3 min-w-0 flex-1">
+          <div className="flex flex-col md:flex-row justify-between items-start gap-4 min-w-0 flex-1">
             <div className="flex flex-col min-w-0">
-              <span className="text-[#D52048] text-[14px] sm:text-[16px] font-bold leading-snug break-words">
+              <span className="text-[#D52048] text-[16px] font-bold leading-snug break-words">
                 {sub.nameKey}
               </span>
-              <span className="text-[#EA6D24] text-[13px] italic mt-0.5 font-bold truncate">
+              <span className="text-[#EA6D24] text-[14px] italic mt-0.5 font-bold truncate">
                 {getSubjectRemark(sub)}
               </span>
             </div>
 
-            <div className="flex items-center gap-2 shrink-0">
+            <div className="flex items-center gap-2 shrink-0 self-center">
               <button
                 type="button"
                 onClick={() => setDeletingId(null)}
-                className="flex items-center justify-center bg-[#A6CE8F] hover:bg-[#92b87c] text-[#000000] rounded-[8px] h-[34px] px-3.5 text-[13.5px] font-bold transition-colors cursor-pointer border-none"
+                className="flex items-center justify-center bg-[#A6CE8F] hover:bg-[#92b87c] text-[#000000] rounded-[8px] h-[36px] px-4 text-[14px] font-bold transition-colors cursor-pointer border-none"
               >
                 {t('planner.btn_cancel')}
               </button>
@@ -283,7 +247,7 @@ export function PlannerView({
                   onDeleteSubject(sub.id);
                   setDeletingId(null);
                 }}
-                className="flex items-center justify-center bg-[#EE4F72] hover:bg-[#d94363] text-white rounded-[8px] h-[34px] px-3.5 gap-1.5 text-[13.5px] font-bold transition-colors cursor-pointer border-none"
+                className="flex items-center justify-center bg-[#EE4F72] hover:bg-[#d94363] text-white rounded-[8px] h-[36px] px-4 gap-1.5 text-[14px] font-bold transition-colors cursor-pointer border-none"
               >
                 <Trash2 size={14} />
                 <span>{t('planner.btn_delete')}</span>
@@ -297,42 +261,35 @@ export function PlannerView({
     return (
       <div
         key={sub.id}
-        className="grid grid-cols-[20px_68px_1fr_42px] sm:grid-cols-[20px_86px_1fr_60px] gap-x-2.5 sm:gap-x-5 items-start py-3 hover:bg-[#F5F5F6] rounded-[6px] px-1 transition-colors text-[14px] sm:text-[16px] min-w-0"
+        className="grid grid-cols-[20px_90px_1fr_60px] gap-x-6 items-start py-3.5 hover:bg-black/[0.02] rounded-[6px] px-1 transition-colors text-[16px] min-w-0"
       >
         <button
           type="button"
           onClick={() => onToggleSubject(sub.id)}
-          className={`w-[20px] h-[20px] shrink-0 border rounded flex items-center justify-center transition-all mt-0.5 sm:mt-1 cursor-pointer ${
+          className={`w-[20px] h-[20px] shrink-0 border rounded flex items-center justify-center transition-all mt-1 cursor-pointer ${
             sub.completed
               ? 'bg-white border-[#8B8B8C] text-black'
-              : 'border-[#D0D0D1] bg-white hover:border-[#545455]'
+              : 'border-[#D0D0D1] bg-white hover:border-[#DE5D8F]'
           }`}
         >
           {sub.completed && <Check size={12} strokeWidth={3} className="text-black" />}
         </button>
 
-        <span className="font-mono text-[#000000] text-[13.5px] sm:text-[15.5px] pt-0.5 shrink-0">
+        <span className="font-mono text-[#000000] text-[16px] pt-0.5 shrink-0">
           {sub.code}
         </span>
 
         <div className="flex flex-col min-w-0">
-          <span className="text-black text-[14px] sm:text-[16px] font-normal leading-snug break-words">
+          <span className="text-black text-[16px] font-normal leading-snug break-words">
             {sub.nameKey}
           </span>
-          {sub.nameEn && (
-            <span className="text-[#6D6D6D] text-[12px] sm:text-[13.5px] leading-snug break-words mt-0.5">
-              {sub.nameEn}
-            </span>
-          )}
-          {getSubjectRemark(sub) && (
-            <span className="text-[#EA6D24] text-[13px] sm:text-[14px] italic mt-0.5 truncate">
-              {getSubjectRemark(sub)}
-            </span>
-          )}
+          <span className="text-[#EA6D24] text-[15px] italic mt-0.5 truncate">
+            {getSubjectRemark(sub)}
+          </span>
         </div>
 
-        <div className="flex items-start justify-end gap-1.5 text-right shrink-0">
-          <span className="font-mono text-black text-[13.5px] sm:text-[15.5px] pt-0.5">
+        <div className="flex items-start justify-end gap-2 text-right shrink-0">
+          <span className="font-mono text-black text-[16px] pt-0.5 pr-1">
             {sub.credits}
           </span>
           {sub.isCustom && (
@@ -342,7 +299,7 @@ export function PlannerView({
               className="text-[#6D6D6D] hover:text-[#EE4F72] cursor-pointer transition-colors p-0.5 mt-0.5 border-none bg-transparent"
               aria-label={t('planner.btn_delete')}
             >
-              <Trash2 size={15} />
+              <Trash2 size={16} />
             </button>
           )}
         </div>
@@ -350,55 +307,68 @@ export function PlannerView({
     );
   };
 
-  const renderSectionBlock = (sec: {
-    category: SubjectCategory;
-    instructionsKeys?: string[];
-    groups: string[];
-  }) => {
-    const catExpanded = isCategoryExpanded(sec.category);
-    return (
-      <div key={sec.category} className="w-full flex flex-col gap-3 sm:gap-4 min-w-0">
-        {/* Soft Pink Collapsible Category Bar matching Figma 8386:25795 */}
+  return (
+    <div className="w-full font-[ChulaCharasNew] pb-20 text-black min-w-0">
+      {/* Success Banner Notification */}
+      {successBanner && (
+        <div className="fixed top-24 left-1/2 transform -translate-x-1/2 z-50 shadow-lg animate-fade-in min-w-[320px] md:min-w-[480px]">
+          <SystemBanner
+            type="success"
+            emphasis="subtle"
+            message={successBanner}
+          />
+        </div>
+      )}
+
+      {/* Top Controller Row */}
+      <div className="w-full flex flex-col md:flex-row md:items-center justify-between border-b border-[#D0D0D1]/30 pb-6 mb-8 gap-4 min-w-0">
+        <div className="min-w-0">
+          <h3 className="text-black text-[28px] font-bold truncate">{t('planner.title')}</h3>
+          <p className="text-[#6D6D6D] text-[18px] break-words">{t('planner.desc')}</p>
+        </div>
+
         <button
           type="button"
-          onClick={() => toggleCategory(sec.category)}
-          aria-expanded={catExpanded}
-          className="w-full min-h-[48px] sm:min-h-[54px] bg-[#F5CDDC] hover:bg-[#efbfd1] rounded-[8px] px-4 sm:px-5 py-2.5 flex items-center justify-between gap-2 transition-colors border-none cursor-pointer text-left"
+          onClick={() => setShowConfirmModal(true)}
+          className="flex items-center justify-center bg-[#64A93C] hover:bg-[#528f2e] text-white rounded-[8px] h-[52px] px-8 gap-2 text-[16px] font-bold shadow-md cursor-pointer transition-all shrink-0 border-none"
         >
-          <span className="text-black text-[15.5px] sm:text-[18px] font-bold leading-snug break-words pr-2">
-            {translateKey(sec.category)}
-          </span>
-          <span className="inline-flex items-center gap-2 shrink-0 text-black text-[14.5px] sm:text-[17px] font-bold whitespace-nowrap">
-            <span>{getCategoryCredits(sec.category)}</span>
-            <ChevronDown
-              size={18}
-              className="text-black shrink-0 transition-transform duration-200"
-              style={{ transform: catExpanded ? 'rotate(180deg)' : 'rotate(0deg)' }}
-            />
-          </span>
+          <span>{t('planner.confirm_info')}</span>
         </button>
+      </div>
 
-        <AnimatePresence initial={false}>
-          {catExpanded && (
-            <motion.div
-              initial={{ height: 0, opacity: 0 }}
-              animate={{ height: 'auto', opacity: 1 }}
-              exit={{ height: 0, opacity: 0 }}
-              transition={{ duration: 0.22, ease: 'easeInOut' }}
-              className="w-full overflow-hidden"
-            >
-              <div className="flex flex-col gap-4 sm:gap-5 pt-1 min-w-0">
+      {/* Dropdown 2-Column Columns Workspace Container */}
+      <div className="w-full flex flex-col xl:flex-row gap-8 justify-center items-start min-w-0">
+        {/* Left Column */}
+        <div className="w-full xl:w-[518px] flex flex-col gap-8 shrink-0 min-w-0">
+          <div className="w-full h-[60px] bg-[#E992B4] rounded-[8px] px-5 flex items-end justify-between pb-3">
+            <span className="text-[#000000] text-[18px] font-bold truncate pr-2">{t('curriculum.title')}</span>
+            <span className="text-[#000000] text-[16px] font-bold shrink-0">
+              {t('planner.total_credits', { credits: getColTotalCredits(['categories.basic', 'categories.general', 'categories.free', 'credit_tracking.categories.basic', 'credit_tracking.categories.general', 'credit_tracking.categories.free']) })}
+            </span>
+          </div>
+
+          {/* Left Column Sections */}
+          {leftSections.map((sec) => (
+            <div key={sec.category} className="w-full flex flex-col gap-6 min-w-0">
+              {/* Soft Pink Header */}
+              <div className="w-full h-[60px] bg-[#F5CDDC] rounded-[8px] px-5 flex items-end justify-between pb-3">
+                <span className="text-black text-[18px] font-bold truncate pr-2">{translateKey(sec.category)}</span>
+                <span className="text-black text-[18px] font-bold shrink-0">
+                  {getCategoryCredits(sec.category)}
+                </span>
+              </div>
+
+              {/* Detail Content */}
+              <div className="flex flex-col gap-6 mt-2 min-w-0">
                 {sec.instructionsKeys && (
-                  <div className="flex flex-col gap-1.5 text-[#404041] text-[13.5px] sm:text-[15.5px] leading-relaxed px-1">
+                  <div className="flex flex-col gap-2 text-black text-[16px] leading-relaxed">
                     {sec.instructionsKeys.map((instKey) => (
-                      <p key={instKey} className="m-0 break-words">
-                        {translateKey(instKey)}
-                      </p>
+                      <p key={instKey} className="break-words">{translateKey(instKey)}</p>
                     ))}
                   </div>
                 )}
 
-                {/* Collapsible Accordion Sub-Groups */}
+                {/* Collapsible Accordion Groups */}
                 {sec.groups.map((group) => {
                   const groupSubjects = subjects.filter(
                     (s) => s.category === sec.category && getSubjectGroup(s) === group
@@ -406,25 +376,20 @@ export function PlannerView({
                   const isExpanded = isGroupExpanded(group);
 
                   return (
-                    <div
-                      key={group}
-                      className="w-full flex flex-col min-w-0 border-b border-[#D0D0D1]/25 pb-2"
-                    >
-                      <button
-                        type="button"
+                    <div key={group} className="w-full flex flex-col min-w-0 border-b border-[#D0D0D1]/20 pb-2">
+                      <div
                         onClick={() => toggleGroup(group)}
-                        aria-expanded={isExpanded}
-                        className="w-full flex items-center justify-between cursor-pointer py-2.5 hover:opacity-80 transition-opacity border-none bg-transparent text-left px-1"
+                        className="flex items-center justify-between cursor-pointer py-3 hover:opacity-80 transition-opacity"
                       >
-                        <span className="text-[14.5px] sm:text-[16px] font-bold text-black flex-1 pr-3 break-words leading-snug">
+                        <span className="text-[16px] font-bold text-black flex-1 pr-4 break-words">
                           {getGroupLabel(group)}
                         </span>
                         <ChevronDown
-                          size={18}
-                          className="text-black shrink-0 transition-transform duration-200"
+                          size={20}
+                          className="text-black shrink-0 transition-transform duration-300 ease-in-out"
                           style={{ transform: isExpanded ? 'rotate(180deg)' : 'rotate(0deg)' }}
                         />
-                      </button>
+                      </div>
 
                       <AnimatePresence initial={false}>
                         {isExpanded && (
@@ -432,14 +397,15 @@ export function PlannerView({
                             initial={{ height: 0, opacity: 0 }}
                             animate={{ height: 'auto', opacity: 1 }}
                             exit={{ height: 0, opacity: 0 }}
-                            transition={{ duration: 0.22, ease: 'easeInOut' }}
+                            transition={{ duration: 0.25, ease: 'easeInOut' }}
                             className="w-full overflow-hidden"
                           >
-                            <div className="w-full mt-1.5 flex flex-col pb-3 min-w-0">
+                            <div className="w-full mt-2 flex flex-col pb-3 min-w-0">
+
                               {groupSubjects.length > 0 && (
-                                <div className="w-full flex flex-col min-w-0">
+                                <div className="w-full flex flex-col min-w-0 overflow-auto">
                                   {/* Header row */}
-                                  <div className="grid grid-cols-[20px_68px_1fr_42px] sm:grid-cols-[20px_86px_1fr_60px] gap-x-2.5 sm:gap-x-5 items-center text-black font-bold text-[13.5px] sm:text-[15.5px] pb-2 border-b border-[#D0D0D1]/30 px-1">
+                                  <div className="grid grid-cols-[20px_90px_1fr_60px] gap-x-6 items-center text-black font-bold text-[16px] pb-2 border-b border-[#D0D0D1]/30 min-w-[320px]">
                                     <span></span>
                                     <span className="text-left">{t('planner.col_code')}</span>
                                     <span className="text-left">{t('planner.col_name')}</span>
@@ -447,14 +413,14 @@ export function PlannerView({
                                   </div>
 
                                   {/* Subject Rows */}
-                                  <div className="flex flex-col gap-0.5 mt-1.5">
+                                  <div className="flex flex-col gap-0.5 mt-2 min-w-[320px]">
                                     {groupSubjects.map((sub) => renderSubjectRow(sub))}
                                   </div>
                                 </div>
                               )}
 
                               {groupSubjects.length === 0 && (
-                                <p className="text-center text-[#99999A] py-3 text-[13.5px] sm:text-[14px] italic break-words m-0">
+                                <p className="text-center text-[#99999A] py-3 text-[14px] italic break-words">
                                   {t('planner.empty_group')}
                                 </p>
                               )}
@@ -464,11 +430,10 @@ export function PlannerView({
                                 <button
                                   type="button"
                                   onClick={() => openAddCourse(sec.category, group)}
-                                  className="w-[42px] h-[42px] sm:w-[46px] sm:h-[46px] bg-[#E992B4] hover:bg-[#DE5D8F] text-white rounded-full flex items-center justify-center cursor-pointer transition-colors shadow-sm mx-auto mt-3 border-none"
+                                  className="w-[48px] h-[48px] bg-[#E992B4] hover:bg-[#DE5D8F] text-white rounded-full flex items-center justify-center cursor-pointer transition-all shadow-md mx-auto mt-4 border-none"
                                   title={t('planner.add_course_title')}
-                                  aria-label={t('planner.add_course_title')}
                                 >
-                                  <Plus size={22} />
+                                  <Plus size={24} />
                                 </button>
                               )}
                             </div>
@@ -479,175 +444,112 @@ export function PlannerView({
                   );
                 })}
               </div>
-            </motion.div>
-          )}
-        </AnimatePresence>
-      </div>
-    );
-  };
-
-  return (
-    <div className="w-full max-w-[1068px] mx-auto font-[ChulaCharasNew] pb-16 sm:pb-20 text-black min-w-0">
-      {/* Success Banner Notification */}
-      {successBanner && (
-        <div className="fixed top-24 left-1/2 transform -translate-x-1/2 z-50 shadow-lg animate-fade-in min-w-[300px] md:min-w-[480px] px-4">
-          <SystemBanner
-            type="success"
-            emphasis="subtle"
-            message={successBanner}
-          />
+            </div>
+          ))}
         </div>
-      )}
 
-      {/* Mobile Top Controller Row matching Figma 8386:25795 (Total dropdown pill + Confirm button) */}
-      <div className="flex md:hidden items-center justify-between gap-2.5 mb-5 min-w-0">
-        <div className="flex items-center gap-2 min-w-0">
-          <span className="text-black text-[15px] font-bold shrink-0">
-            Total :
-          </span>
-          <button
-            type="button"
-            onClick={() => setShowCreditsModal(true)}
-            aria-expanded={showCreditsModal}
-            className="inline-flex items-center justify-between gap-2 h-[40px] px-3.5 rounded-[8px] border border-[#DFDFE0] bg-white hover:bg-[#F5F5F6] cursor-pointer transition-colors min-w-[116px]"
-          >
-            <span className="text-[16px] font-bold whitespace-nowrap">
-              <span className="text-[#DE5D8F]">{totalCompleted}</span>
-              <span className="text-black">/{totalRequired}</span>
+        {/* Right Column */}
+        <div className="w-full xl:w-[518px] flex flex-col gap-8 shrink-0 min-w-0">
+          <div className="w-full h-[60px] bg-[#E992B4] rounded-[8px] px-5 flex items-end justify-between pb-3">
+            <span className="text-[#000000] text-[18px] font-bold truncate pr-2">
+              {t('profile.major_label')}: {profile.major && profile.major !== 'profile.select_major' && profile.major !== 'credit_tracking.profile.select_major' ? translateKey(profile.major) : t('majors.default')}
             </span>
-            <ChevronDown size={16} className="text-[#545455] shrink-0" />
-          </button>
-        </div>
-
-        <button
-          type="button"
-          onClick={() => setShowConfirmModal(true)}
-          className="flex items-center justify-center bg-[#64A93C] hover:bg-[#528f2e] text-white rounded-[8px] h-[40px] px-4 text-[14px] font-bold shadow-xs cursor-pointer transition-colors shrink-0 border-none whitespace-nowrap"
-        >
-          <span>{t('planner.confirm_info')}</span>
-        </button>
-      </div>
-
-      {/* Desktop & Tablet Top Controller Row */}
-      <div className="hidden md:flex flex-row items-center justify-between border-b border-[#D0D0D1]/30 pb-6 mb-8 gap-4 min-w-0">
-        <div className="min-w-0">
-          <h3 className="m-0 text-black text-[28px] font-bold truncate">{t('planner.title')}</h3>
-          <p className="m-0 text-[#6D6D6D] text-[18px] break-words">{t('planner.desc')}</p>
-        </div>
-
-        <button
-          type="button"
-          onClick={() => setShowConfirmModal(true)}
-          className="flex items-center justify-center bg-[#64A93C] hover:bg-[#528f2e] text-white rounded-[8px] h-[50px] px-8 gap-2 text-[16px] font-bold shadow-sm cursor-pointer transition-colors shrink-0 border-none"
-        >
-          <span>{t('planner.confirm_info')}</span>
-        </button>
-      </div>
-
-      {/* Responsive 1-Column (Mobile/Tablet) -> 2-Column (XL Desktop) Workspace Container */}
-      <div className="w-full flex flex-col xl:flex-row gap-6 xl:gap-8 justify-center items-start min-w-0">
-        {/* Left Column: หลักสูตรอักษรศาสตรบัณฑิต */}
-        <div className="w-full xl:w-[518px] flex flex-col gap-5 sm:gap-6 shrink-0 min-w-0">
-          <div className="w-full min-h-[50px] sm:min-h-[56px] bg-[#DE5D8F] rounded-[8px] px-4 sm:px-5 py-3 flex items-center justify-between gap-2">
-            <span className="text-white text-[16.5px] sm:text-[18px] font-bold leading-snug break-words">
-              {t('curriculum.title')}
-            </span>
-            <span className="hidden sm:inline text-white text-[15px] sm:text-[16px] font-bold shrink-0">
-              {t('planner.total_credits', {
-                credits: getColTotalCredits([
-                  'categories.basic',
-                  'categories.general',
-                  'categories.free',
-                  'credit_tracking.categories.basic',
-                  'credit_tracking.categories.general',
-                  'credit_tracking.categories.free',
-                ]),
-              })}
+            <span className="text-[#000000] text-[16px] font-bold shrink-0">
+              {t('planner.total_credits', { credits: getColTotalCredits(['categories.major', 'categories.minor', 'credit_tracking.categories.major', 'credit_tracking.categories.minor']) })}
             </span>
           </div>
 
-          {leftSections.map((sec) => renderSectionBlock(sec))}
-        </div>
-
-        {/* Right Column: วิชาเอก + วิชาโท */}
-        <div className="w-full xl:w-[518px] flex flex-col gap-5 sm:gap-6 shrink-0 min-w-0">
-          <div className="w-full min-h-[50px] sm:min-h-[56px] bg-[#DE5D8F] rounded-[8px] px-4 sm:px-5 py-3 flex items-center justify-between gap-2">
-            <span className="text-white text-[16.5px] sm:text-[18px] font-bold leading-snug break-words">
-              {isEn ? 'Major: ' : 'วิชาเอก '}
-              {profile.major &&
-              profile.major !== 'profile.select_major' &&
-              profile.major !== 'credit_tracking.profile.select_major'
-                ? translateKey(profile.major)
-                : t('majors.default')}
-            </span>
-            <span className="text-white text-[14.5px] sm:text-[16px] font-bold shrink-0 whitespace-nowrap">
-              {t('curriculum.credits_val', {
-                count:
-                  profile.minor &&
-                  profile.minor !== 'minors.none' &&
-                  profile.minor !== 'profile.select_minor'
-                    ? 66
-                    : 48,
-              })}
-            </span>
-          </div>
-
-          {rightSections.map((sec) => renderSectionBlock(sec))}
-        </div>
-      </div>
-
-      {/* Bottom Confirm CTA */}
-      <div className="w-full flex justify-end mt-8 sm:mt-10 pt-5 sm:pt-6 border-t border-[#D0D0D1]/30">
-        <button
-          type="button"
-          onClick={() => setShowConfirmModal(true)}
-          className="w-full sm:w-auto flex items-center justify-center bg-[#64A93C] hover:bg-[#528f2e] text-white rounded-[8px] h-[48px] sm:h-[52px] px-10 gap-2 text-[16px] sm:text-[17px] font-bold shadow-sm cursor-pointer transition-colors shrink-0 border-none"
-        >
-          <span>{t('planner.confirm_info')}</span>
-        </button>
-      </div>
-
-      {/* Mobile Total Credits Breakdown Modal matching Figma 8843:52761 */}
-      {showCreditsModal && (
-        <div
-          className="fixed inset-0 z-50 bg-black/20 backdrop-blur-[3px] flex items-center justify-center p-6 md:hidden"
-          onClick={() => setShowCreditsModal(false)}
-          role="dialog"
-          aria-modal="true"
-          aria-label={isEn ? 'Total Credits Summary' : 'สรุปหน่วยกิตรวม'}
-        >
-          <div
-            className="w-full max-w-[236px] bg-white rounded-[10px] overflow-hidden shadow-[0_12px_32px_rgba(0,0,0,0.22)] border border-[#DFDFE0]"
-            onClick={(e) => e.stopPropagation()}
-          >
-            {/* Total Row */}
-            <div className="bg-[#D0D0D1] text-black text-[16px] font-bold text-center py-2.5 px-4">
-              {t('total', { defaultValue: 'Total' })}
-            </div>
-            <div className="bg-white text-center py-2.5 px-4 text-[17px] font-bold border-b border-[#ECECEC]">
-              <span className="text-[#DE5D8F]">{totalCompleted}</span>
-              <span className="text-black">/{totalRequired}</span>
-            </div>
-
-            {/* Category Breakdown Rows */}
-            {progressList.map((item, idx) => (
-              <div key={item.category}>
-                <div className="bg-[#DE5D8F] text-white text-[15.5px] font-bold text-center py-2.5 px-4">
-                  {translateKey(item.category)}
-                </div>
-                <div
-                  className={`bg-white text-center py-2.5 px-4 text-[17px] font-bold ${
-                    idx < progressList.length - 1 ? 'border-b border-[#ECECEC]' : ''
-                  }`}
-                >
-                  <span className="text-[#DE5D8F]">{item.completed}</span>
-                  <span className="text-black">/{item.required}</span>
-                </div>
+          {/* Right Column Sections */}
+          {rightSections.map((sec) => (
+            <div key={sec.category} className="w-full flex flex-col gap-6 min-w-0">
+              <div className="w-full h-[60px] bg-[#F5CDDC] rounded-[8px] px-5 flex items-end justify-between pb-3">
+                <span className="text-black text-[18px] font-bold truncate pr-2">{translateKey(sec.category)}</span>
+                <span className="text-black text-[18px] font-bold shrink-0">
+                  {getCategoryCredits(sec.category)}
+                </span>
               </div>
-            ))}
-          </div>
+
+              {/* Detail Content */}
+              <div className="flex flex-col gap-6 mt-2 min-w-0">
+                {sec.groups.map((group) => {
+                  const groupSubjects = subjects.filter(
+                    (s) => s.category === sec.category && getSubjectGroup(s) === group
+                  );
+                  const isExpanded = isGroupExpanded(group);
+
+                  return (
+                    <div key={group} className="w-full flex flex-col min-w-0 border-b border-[#D0D0D1]/20 pb-2">
+                      <div
+                        onClick={() => toggleGroup(group)}
+                        className="flex items-center justify-between cursor-pointer py-3 hover:opacity-80 transition-opacity"
+                      >
+                        <span className="text-[16px] font-bold text-black flex-1 pr-4 break-words">
+                          {getGroupLabel(group)}
+                        </span>
+                        <ChevronDown
+                          size={20}
+                          className="text-black shrink-0 transition-transform duration-300 ease-in-out"
+                          style={{ transform: isExpanded ? 'rotate(180deg)' : 'rotate(0deg)' }}
+                        />
+                      </div>
+
+                      <AnimatePresence initial={false}>
+                        {isExpanded && (
+                          <motion.div
+                            initial={{ height: 0, opacity: 0 }}
+                            animate={{ height: 'auto', opacity: 1 }}
+                            exit={{ height: 0, opacity: 0 }}
+                            transition={{ duration: 0.25, ease: 'easeInOut' }}
+                            className="w-full overflow-hidden"
+                          >
+                            <div className="w-full mt-2 flex flex-col pb-3 min-w-0">
+
+                              {groupSubjects.length > 0 && (
+                                <div className="w-full flex flex-col min-w-0 overflow-auto">
+                                  {/* Header row */}
+                                  <div className="grid grid-cols-[20px_90px_1fr_60px] gap-x-6 items-center text-black font-bold text-[16px] pb-2 border-b border-[#D0D0D1]/30 min-w-[320px]">
+                                    <span></span>
+                                    <span className="text-left">{t('planner.col_code')}</span>
+                                    <span className="text-left">{t('planner.col_name')}</span>
+                                    <span className="text-right">{t('planner.col_credits')}</span>
+                                  </div>
+
+                                  {/* Subject Rows */}
+                                  <div className="flex flex-col gap-0.5 mt-2 min-w-[320px]">
+                                    {groupSubjects.map((sub) => renderSubjectRow(sub))}
+                                  </div>
+                                </div>
+                              )}
+
+                              {groupSubjects.length === 0 && (
+                                <p className="text-center text-[#99999A] py-3 text-[14px] italic break-words">
+                                  {t('planner.empty_group')}
+                                </p>
+                              )}
+
+                              {/* Plus Add Button */}
+                              {canAddCustom(sec.category, group) && (
+                                <button
+                                  type="button"
+                                  onClick={() => openAddCourse(sec.category, group)}
+                                  className="w-[48px] h-[48px] bg-[#E992B4] hover:bg-[#DE5D8F] text-white rounded-full flex items-center justify-center cursor-pointer transition-all shadow-md mx-auto mt-4 border-none"
+                                  title={t('planner.add_course_title')}
+                                >
+                                  <Plus size={24} />
+                                </button>
+                              )}
+                            </div>
+                          </motion.div>
+                        )}
+                      </AnimatePresence>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          ))}
         </div>
-      )}
+      </div>
 
       {/* Add Custom Subject Overlay Modal */}
       {showAddModal && (

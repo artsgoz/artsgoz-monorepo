@@ -8,7 +8,7 @@ import {
   X, Compass
 } from 'lucide-react';
 import { LucideIcon } from 'lucide-react';
-import { SectionHeading, Button, SearchInput } from '@artsgoz/design-system';
+import { SectionHeading, Button } from '@artsgoz/design-system';
 import { PATHS } from '../../paths';
 import { Footer } from '../../../components/Footer/index.js';
 
@@ -231,14 +231,14 @@ function BentoCard({ service }: { service: ServiceItem }) {
               <div className="flex items-center gap-3 relative z-10 min-w-0">
                 <div className="w-[18px] h-[18px] rounded-full bg-emerald-500 text-white flex items-center justify-center text-[10px] font-bold shrink-0">✓</div>
                 <div className="min-w-0">
-                  <p className="text-[12px] font-bold text-gray-700 leading-normal truncate">{t('bento.submit_blue_card')}</p>
+                  <p className="text-[12px] font-bold text-gray-700 leading-none truncate">{t('bento.submit_blue_card')}</p>
                   <p className="text-[9px] text-gray-400">12 มิ.ย. 2026</p>
                 </div>
               </div>
               <div className="flex items-center gap-3 relative z-10 min-w-0">
                 <div className="w-[18px] h-[18px] rounded-full bg-emerald-500 text-white flex items-center justify-center text-[10px] font-bold shrink-0">✓</div>
                 <div className="min-w-0">
-                  <p className="text-[12px] font-bold text-gray-700 leading-normal truncate">{t('bento.advisor_approved')}</p>
+                  <p className="text-[12px] font-bold text-gray-700 leading-none truncate">{t('bento.advisor_approved')}</p>
                   <p className="text-[9px] text-gray-400">14 มิ.ย. 2026</p>
                 </div>
               </div>
@@ -248,7 +248,7 @@ function BentoCard({ service }: { service: ServiceItem }) {
                   ●
                 </div>
                 <div className="min-w-0">
-                  <p className="text-[12px] font-bold text-amber-700 leading-normal truncate">{t('bento.processing_registrar')}</p>
+                  <p className="text-[12px] font-bold text-amber-700 leading-none truncate">{t('bento.processing_registrar')}</p>
                   <p className="text-[9px] text-amber-500/80">{t('bento.pending')}</p>
                 </div>
               </div>
@@ -323,7 +323,7 @@ function BentoCard({ service }: { service: ServiceItem }) {
                 <ListTodo size={24} />
               </div>
               <div className="min-w-0">
-                <h4 className="text-[18px] font-bold text-gray-800 font-[ChulaCharasNew] group-hover:text-indigo-600 transition-colors leading-normal py-0.5 truncate">
+                <h4 className="text-[18px] font-bold text-gray-800 font-[ChulaCharasNew] group-hover:text-indigo-600 transition-colors leading-tight truncate">
                   {serviceTitle}
                 </h4>
                 <p className="text-[12px] text-gray-500 font-sans mt-0.5 truncate">
@@ -359,7 +359,7 @@ function BentoCard({ service }: { service: ServiceItem }) {
                 <Umbrella size={24} />
               </div>
               <div className="min-w-0">
-                <h4 className="text-[18px] font-bold text-gray-800 font-[ChulaCharasNew] group-hover:text-pink-600 transition-colors leading-normal py-0.5 truncate">
+                <h4 className="text-[18px] font-bold text-gray-800 font-[ChulaCharasNew] group-hover:text-pink-600 transition-colors leading-tight truncate">
                   {serviceTitle}
                 </h4>
                 <p className="text-[12px] text-gray-500 font-sans mt-0.5 truncate">
@@ -393,7 +393,7 @@ function BentoCard({ service }: { service: ServiceItem }) {
                 <BookOpen size={24} />
               </div>
               <div className="min-w-0">
-                <h4 className="text-[18px] font-bold text-gray-800 font-[ChulaCharasNew] group-hover:text-amber-600 transition-colors leading-normal py-0.5 truncate">
+                <h4 className="text-[18px] font-bold text-gray-800 font-[ChulaCharasNew] group-hover:text-amber-600 transition-colors leading-tight truncate">
                   {serviceTitle}
                 </h4>
                 <p className="text-[12px] text-gray-500 font-sans mt-0.5 truncate">
@@ -424,7 +424,7 @@ function BentoCard({ service }: { service: ServiceItem }) {
                 <ClipboardList size={24} />
               </div>
               <div className="min-w-0">
-                <h4 className="text-[18px] font-bold text-gray-800 font-[ChulaCharasNew] group-hover:text-teal-650 transition-colors leading-normal py-0.5 truncate">
+                <h4 className="text-[18px] font-bold text-gray-800 font-[ChulaCharasNew] group-hover:text-teal-650 transition-colors leading-tight truncate">
                   {serviceTitle}
                 </h4>
                 <p className="text-[12px] text-gray-500 font-sans mt-0.5 truncate">
@@ -462,7 +462,7 @@ function BentoCard({ service }: { service: ServiceItem }) {
               </span>
             </div>
             <div className="mt-4 min-w-0">
-              <h4 className="text-[18px] font-bold text-gray-800 font-[ChulaCharasNew] group-hover:text-purple-600 transition-colors leading-normal py-0.5 truncate">
+              <h4 className="text-[18px] font-bold text-gray-800 font-[ChulaCharasNew] group-hover:text-purple-600 transition-colors leading-tight truncate">
                 {serviceTitle}
               </h4>
               <p className="text-[12px] text-gray-500 font-sans mt-1 break-words line-clamp-2">
@@ -581,7 +581,7 @@ function BentoCard({ service }: { service: ServiceItem }) {
             </span>
           </div>
           <div className="min-w-0">
-            <h4 className="text-[15px] font-bold text-gray-800 leading-normal py-0.5 font-[ChulaCharasNew] group-hover:text-[#DE5D8F] transition-colors truncate">
+            <h4 className="text-[15px] font-bold text-gray-800 leading-tight font-[ChulaCharasNew] group-hover:text-[#DE5D8F] transition-colors truncate">
               {t(display.titleKey)}
             </h4>
             <p className="text-[11px] text-gray-400 truncate mt-0.5 font-sans">
@@ -642,13 +642,21 @@ export default function StudentServicesPage2() {
           <SectionHeading title={translateKey('title') + " (Bento Grid)"} description={translateKey('desc')} />
 
           <div className="mt-8 pb-8 w-full">
-            <SearchInput
-              size="lg"
-              placeholder={translateKey('search_placeholder')}
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              onClear={() => setSearchQuery('')}
-            />
+            <div className="relative max-w-full">
+              <Search size={18} className="absolute left-4 top-1/2 -translate-y-1/2 text-[#DE5D8F] pointer-events-none" />
+              <input
+                type="text"
+                placeholder={translateKey('search_placeholder')}
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                className="w-full pl-12 pr-10 py-3 rounded-full border border-[#8B8B8C] bg-white text-[16px] font-[ChulaCharasNew] text-[#DE5D8F] placeholder:text-[#DE5D8F] focus:outline-none focus:ring-2 focus:ring-[#DE5D8F]/30 transition-all"
+              />
+              {searchQuery && (
+                <button onClick={() => setSearchQuery('')} className="absolute right-4 top-1/2 -translate-y-1/2 text-[#8B8B8C] hover:text-[#DE5D8F] cursor-pointer transition-colors border-none bg-transparent">
+                  <X size={16} />
+                </button>
+              )}
+            </div>
           </div>
 
           <div className="flex flex-col lg:flex-row gap-10 mt-10 flex-1">

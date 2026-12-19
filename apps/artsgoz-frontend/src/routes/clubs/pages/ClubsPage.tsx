@@ -1,40 +1,13 @@
-import { useState, useEffect } from 'react';
 import { useSearchParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { SectionHeading } from '@artsgoz/design-system';
-import { clubApi } from '../../../api/index.js';
-import {
-  ClubSelector,
-  ClubDetail,
-  mapApiClub,
-  type Club,
-} from '../../../features/clubs/index.js';
+import { ClubSelector, ClubDetail } from '../../../features/clubs/index.js';
 import { Footer } from '../../../components/Footer/index.js';
 
 export default function ClubsPage() {
   const { t } = useTranslation('clubs');
   const [searchParams] = useSearchParams();
-  const [clubs, setClubs] = useState<Club[] | undefined>(undefined);
-
-  useEffect(() => {
-    let active = true;
-    void clubApi
-      .getClubs({ limit: 50 })
-      .then((res) => {
-        if (active && Array.isArray(res.data) && res.data.length > 0) {
-          setClubs(res.data.map(mapApiClub));
-        }
-      })
-      .catch(() => {
-        // Fallback to MOCK_CLUBS inside ClubSelector & ClubDetail
-      });
-    return () => {
-      active = false;
-    };
-  }, []);
-
-  const activeClubId =
-    searchParams.get('id') || (clubs && clubs[0]?.id) || 'club-04';
+  const activeClubId = searchParams.get('id') || 'club-04';
 
   return (
     <>
@@ -47,12 +20,12 @@ export default function ClubsPage() {
           />
 
           {/* Club Selector Badge Bar */}
-          <ClubSelector clubs={clubs} />
+          <ClubSelector />
 
           <hr className="border-gray-100 w-full" />
 
           {/* Club Detail Panel */}
-          <ClubDetail clubId={activeClubId} clubs={clubs} />
+          <ClubDetail clubId={activeClubId} />
         </div>
       </div>
       <Footer />

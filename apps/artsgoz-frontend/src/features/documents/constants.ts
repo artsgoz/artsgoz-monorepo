@@ -1,167 +1,110 @@
-import { MAJOR_CURRICULUMS } from '@artsgoz/yellow-card-shared';
-import type { CurriculumDocumentItem } from './types.js';
+import type { DocumentItem } from './types.js';
 
-interface MajorDocumentMeta {
-  majorId: string;
-  departmentTh: string;
-  departmentEn: string;
-  downloadUrl: string;
-}
-
-const MAJOR_DOCUMENT_META: MajorDocumentMeta[] = [
+export const MOCK_DOCUMENTS: DocumentItem[] = [
   {
-    majorId: 'thai',
-    departmentTh: 'ภาควิชาภาษาไทย',
-    departmentEn: 'Department of Thai',
-    downloadUrl:
-      'https://www.arts.chula.ac.th/th/wp-content/uploads/2023/06/1-สาขาวิชาภาษาไทย.pdf',
+    id: '1',
+    nameKey: 'documents.mock.doc1.name',
+    detailsKey: 'documents.mock.doc1.details',
+    categoryKey: 'documents.categories.internships',
+    status: 'failed',
+    downloadUrl: '#',
   },
   {
-    majorId: 'english',
-    departmentTh: 'ภาควิชาภาษาอังกฤษ',
-    departmentEn: 'Department of English',
-    downloadUrl:
-      'https://www.arts.chula.ac.th/th/wp-content/uploads/2025/08/2-สาขาวิชาภาษาอังกฤษ_.pdf',
+    id: '2',
+    nameKey: 'documents.mock.doc2.name',
+    detailsKey: 'documents.mock.doc2.details',
+    categoryKey: 'documents.categories.internships',
+    status: 'pending',
+    downloadUrl: '#',
   },
   {
-    majorId: 'history',
-    departmentTh: 'ภาควิชาประวัติศาสตร์',
-    departmentEn: 'Department of History',
-    downloadUrl:
-      'https://www.arts.chula.ac.th/th/wp-content/uploads/2023/06/3-สาขาวิชาประวัติศาสตร์.pdf',
+    id: '3',
+    nameKey: 'documents.mock.doc3.name',
+    detailsKey: 'documents.mock.doc3.details',
+    categoryKey: 'documents.categories.internships',
+    status: 'neutral',
+    downloadUrl: '#',
   },
   {
-    majorId: 'geography',
-    departmentTh: 'ภาควิชาภูมิศาสตร์',
-    departmentEn: 'Department of Geography',
-    downloadUrl:
-      'https://www.arts.chula.ac.th/th/wp-content/uploads/2023/06/4-สาขาวิชาภูมิศาสตร์และภูมิสารสนเทศ.pdf',
+    id: '4',
+    nameKey: 'documents.mock.doc4.name',
+    detailsKey: 'documents.mock.doc4.details',
+    categoryKey: 'documents.categories.internships',
+    status: 'neutral',
+    downloadUrl: '#',
   },
   {
-    majorId: 'information_studies',
-    departmentTh: 'ภาควิชาบรรณารักษศาสตร์',
-    departmentEn: 'Department of Library Science',
-    downloadUrl:
-      'https://www.arts.chula.ac.th/th/wp-content/uploads/2023/06/5-สาขาวิชาสารสนเทศศึกษา.pdf',
+    id: '5',
+    nameKey: 'documents.mock.doc5.name',
+    detailsKey: 'documents.mock.doc5.details',
+    categoryKey: 'documents.categories.courses',
+    status: 'none',
+    downloadUrl: '#',
   },
   {
-    majorId: 'philosophy',
-    departmentTh: 'ภาควิชาปรัชญา',
-    departmentEn: 'Department of Philosophy',
-    downloadUrl:
-      'https://www.arts.chula.ac.th/th/wp-content/uploads/2023/06/6-สาขาวิชาปรัชญา.pdf',
+    id: '6',
+    nameKey: 'documents.mock.doc6.name',
+    detailsKey: 'documents.mock.doc6.details',
+    categoryKey: 'documents.categories.scholarships',
+    status: 'none',
+    downloadUrl: '#',
   },
   {
-    majorId: 'dramatic_arts',
-    departmentTh: 'ภาควิชาศิลปการละคร',
-    departmentEn: 'Department of Dramatic Arts',
-    downloadUrl:
-      'https://www.arts.chula.ac.th/th/wp-content/uploads/2023/06/7-สาขาวิชาศิลปการละคร.pdf',
+    id: '7',
+    nameKey: 'documents.mock.doc7.name',
+    detailsKey: 'documents.mock.doc7.details',
+    categoryKey: 'documents.categories.internships',
+    status: 'none',
+    downloadUrl: '#',
   },
   {
-    majorId: 'south_asian_languages',
-    departmentTh: 'ภาควิชาภาษาตะวันออก',
-    departmentEn: 'Department of Eastern Languages',
-    downloadUrl:
-      'https://www.arts.chula.ac.th/th/wp-content/uploads/2023/06/8-สาขาวิชาภาษาเอเชียใต้.pdf',
+    id: '8',
+    nameKey: 'documents.mock.doc8.name',
+    detailsKey: 'documents.mock.doc8.details',
+    categoryKey: 'documents.categories.kos',
+    status: 'none',
+    downloadUrl: '#',
   },
   {
-    majorId: 'chinese',
-    departmentTh: 'ภาควิชาภาษาตะวันออก',
-    departmentEn: 'Department of Eastern Languages',
-    downloadUrl:
-      'https://www.arts.chula.ac.th/th/wp-content/uploads/2023/06/9-สาขาวิชาภาษาจีน.pdf',
+    id: '9',
+    nameKey: 'documents.mock.doc9.name',
+    detailsKey: 'documents.mock.doc9.details',
+    categoryKey: 'documents.categories.others',
+    status: 'none',
+    downloadUrl: '#',
   },
   {
-    majorId: 'japanese',
-    departmentTh: 'ภาควิชาภาษาตะวันออก',
-    departmentEn: 'Department of Eastern Languages',
-    downloadUrl:
-      'https://www.arts.chula.ac.th/th/wp-content/uploads/2023/06/10-สาขาวิชาภาษาญี่ปุ่น.pdf',
+    id: '10',
+    nameKey: 'documents.mock.doc10.name',
+    detailsKey: 'documents.mock.doc10.details',
+    categoryKey: 'documents.categories.kos',
+    status: 'none',
+    downloadUrl: '#',
   },
   {
-    majorId: 'korean',
-    departmentTh: 'ภาควิชาภาษาตะวันออก',
-    departmentEn: 'Department of Eastern Languages',
-    downloadUrl:
-      'https://www.arts.chula.ac.th/th/wp-content/uploads/2023/06/11-สาขาวิชาภาษาเกาหลี.pdf',
+    id: '11',
+    nameKey: 'documents.mock.doc11.name',
+    detailsKey: 'documents.mock.doc11.details',
+    categoryKey: 'documents.categories.others',
+    status: 'none',
+    downloadUrl: '#',
   },
   {
-    majorId: 'french',
-    departmentTh: 'ภาควิชาภาษาตะวันตก',
-    departmentEn: 'Department of Western Languages',
-    downloadUrl:
-      'https://www.arts.chula.ac.th/th/wp-content/uploads/2023/06/12-สาขาวิชาภาษาฝรั่งเศส.pdf',
+    id: '12',
+    nameKey: 'documents.mock.doc12.name',
+    detailsKey: 'documents.mock.doc12.details',
+    categoryKey: 'documents.categories.courses',
+    status: 'none',
+    downloadUrl: '#',
   },
   {
-    majorId: 'german',
-    departmentTh: 'ภาควิชาภาษาตะวันตก',
-    departmentEn: 'Department of Western Languages',
-    downloadUrl:
-      'https://www.arts.chula.ac.th/th/wp-content/uploads/2023/06/13-สาขาวิชาภาษาเยอรมัน.pdf',
+    id: '13',
+    nameKey: 'documents.mock.doc13.name',
+    detailsKey: 'documents.mock.doc13.details',
+    categoryKey: 'documents.categories.kos',
+    status: 'none',
+    downloadUrl: '#',
   },
-  {
-    majorId: 'spanish',
-    departmentTh: 'ภาควิชาภาษาตะวันตก',
-    departmentEn: 'Department of Western Languages',
-    downloadUrl:
-      'https://www.arts.chula.ac.th/th/wp-content/uploads/2023/06/14-สาขาวิชาภาษาสเปน.pdf',
-  },
-  {
-    majorId: 'italian',
-    departmentTh: 'ภาควิชาภาษาตะวันตก',
-    departmentEn: 'Department of Western Languages',
-    downloadUrl:
-      'https://www.arts.chula.ac.th/th/wp-content/uploads/2023/06/15-สาขาวิชาภาษาอิตาเลียน.pdf',
-  },
-  {
-    majorId: 'russian',
-    departmentTh: 'ภาควิชาภาษาตะวันตก',
-    departmentEn: 'Department of Western Languages',
-    downloadUrl:
-      'https://www.arts.chula.ac.th/th/wp-content/uploads/2023/06/16-สาขาวิชาภาษารัสเซีย.pdf',
-  },
-  {
-    majorId: 'world_literature',
-    departmentTh: 'ภาควิชาวรรณคดีเปรียบเทียบ',
-    departmentEn: 'Department of Comparative Literature',
-    downloadUrl:
-      'https://www.arts.chula.ac.th/th/wp-content/uploads/2023/06/17-สาขาวิชาวรรณกรรมโลกและการเขียนเชิงสร้างสรรค์.pdf',
-  },
-  {
-    majorId: 'language_technology',
-    departmentTh: 'ภาควิชาภาษาศาสตร์',
-    departmentEn: 'Department of Linguistics',
-    downloadUrl:
-      'https://www.arts.chula.ac.th/th/wp-content/uploads/2023/06/18-สาขาวิชาเทคโนโลยีภาษาและสารสนเทศ.pdf',
-  },
-];
-
-export const CURRICULUM_DOCUMENTS: CurriculumDocumentItem[] =
-  MAJOR_DOCUMENT_META.map((meta) => {
-    const info = MAJOR_CURRICULUMS[meta.majorId];
-    const majorNameTh = info?.nameTh ?? meta.majorId;
-    const majorNameEn = info?.nameEn ?? meta.majorId;
-    return {
-      id: `curriculum-${meta.majorId}`,
-      majorId: meta.majorId,
-      titleTh: `เอกสารหลักสูตร ${majorNameTh}`,
-      titleEn: `B.A. Curriculum — ${majorNameEn}`,
-      departmentTh: meta.departmentTh,
-      departmentEn: meta.departmentEn,
-      revisionTh: info?.revision || 'หลักสูตรปรับปรุง พ.ศ. 2566',
-      revisionEn: 'Curriculum 2023 (B.A.)',
-      totalCredits: info?.totalCredits || '129-131',
-      fileFormat: 'PDF',
-      downloadUrl: meta.downloadUrl,
-    };
-  });
-
-export const ALL_DOCUMENT_DEPARTMENTS = 'ALL';
-
-export const DOCUMENT_DEPARTMENT_OPTIONS: string[] = [
-  ALL_DOCUMENT_DEPARTMENTS,
-  ...Array.from(new Set(CURRICULUM_DOCUMENTS.map((d) => d.departmentTh))),
 ];
 
 export const DOCUMENTS_PER_PAGE = 10;
