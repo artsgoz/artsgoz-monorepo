@@ -24,6 +24,7 @@ backend_api = {
     password_secret = "artsgoz-backend-db-password"
     port            = "5432"
     name            = "artsgoz_artsgoz_web_develop"
+    ssl_mode        = "require"
     max_open_conns  = 10
   }
   cors_allowed_origins = [

@@ -24,6 +24,7 @@ api_base_url = "https://staging.api.artsgoz.com/api"
 #     password_secret = "artsgoz-backend-db-password"
 #     port            = "5432"
 #     name            = "artsgoz_staging"
+#     ssl_mode        = "require"
 #     max_open_conns  = 10
 #   }
 #   cors_allowed_origins = [

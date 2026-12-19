@@ -57,6 +57,7 @@ variable "backend_api" {
       password_secret = string
       port            = string
       name            = string
+      ssl_mode        = string
       max_open_conns  = number
     })
     cors_allowed_origins = list(string)

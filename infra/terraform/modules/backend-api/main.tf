@@ -25,6 +25,7 @@ variable "database" {
     password_secret = string
     port            = string
     name            = string
+    ssl_mode        = string
     max_open_conns  = number
   })
 }
@@ -147,6 +148,7 @@ resource "google_cloud_run_v2_service" "this" {
           GIN_MODE             = "release"
           DB_PORT              = var.database.port
           DB_NAME              = var.database.name
+          DB_SSL_MODE          = var.database.ssl_mode
           DB_MAX_OPEN_CONNS    = tostring(var.database.max_open_conns)
           FIREBASE_PROJECT_ID  = var.project_id
           CORS_ALLOWED_ORIGINS = join(",", var.cors_allowed_origins)
