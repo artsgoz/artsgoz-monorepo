@@ -17,23 +17,23 @@ cloud_build_repository = {
 
 api_base_url = "https://tmp.dev.api.artsgoz.com/api"
 
-# backend_api = {
-#   database = {
-#     host_secret     = "artsgoz-backend-db-host"
-#     user_secret     = "artsgoz-backend-db-user"
-#     password_secret = "artsgoz-backend-db-password"
-#     port            = "5432"
-#     name            = "artsgoz_dev"
-#     max_open_conns  = 10
-#   }
-#   cors_allowed_origins = [
-#     "https://dev.web.artsgoz.com",
-#     "https://dev.backoffice.artsgoz.com",
-#     "https://dev.aksornsara.artsgoz.com",
-#     "http://localhost:4200",
-#     "http://localhost:4300",
-#   ]
-#   max_instances   = 2
-#   repository_name = "artsgoz-artsgoz-backend"
-#   domain          = "dev.api.artsgoz.com"
-# }
+backend_api = {
+  database = {
+    host_secret     = "artsgoz-backend-db-host"
+    user_secret     = "artsgoz-backend-db-user"
+    password_secret = "artsgoz-backend-db-password"
+    port            = "5432"
+    name            = "artsgoz_artsgoz_web_develop"
+    max_open_conns  = 10
+  }
+  cors_allowed_origins = [
+    "https://dev.web.artsgoz.com",
+    "https://dev.backoffice.artsgoz.com",
+    "https://dev.aksornsara.artsgoz.com",
+    "http://localhost:4200",
+    "http://localhost:4300",
+  ]
+  max_instances   = 2
+  repository_name = "artsgoz-artsgoz-backend"
+  domain          = "dev.api.artsgoz.com"
+}

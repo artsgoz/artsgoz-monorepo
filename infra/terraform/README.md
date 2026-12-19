@@ -145,4 +145,4 @@ After `cloud_build_repository` is enabled and Terraform is applied:
 
 After apply, add the records from the `backend_api_dns_records` output at the DNS provider. Cloud Run issues the certificate once they resolve.
 
-Migrations are not run by CI; run `./migrate up` before deploying code that needs them.
+Migrations are not run by CI; run `go run ./cmd/migrate up` from the backend repo before deploying code that needs them.
