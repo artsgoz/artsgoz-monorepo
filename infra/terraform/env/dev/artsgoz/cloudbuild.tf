@@ -51,7 +51,7 @@ module "cloud_build" {
   repository_name               = var.cloud_build_repository.repository_name
   branch                        = "^develop$"
   environment                   = local.environment
-  application_triggers          = local.application_triggers
+  application_triggers          = merge(local.application_triggers, local.backend_triggers)
   terraform_deployer_account_id = "terraform-deployer"
   terraform_root                = "infra/terraform/env/dev/artsgoz"
   terraform_var_file            = "dev.tfvars"
@@ -59,5 +59,5 @@ module "cloud_build" {
   plan_bucket_name              = "${local.project_id}-terraform-plans"
   plan_bucket_location          = var.region
 
-  depends_on = [module.iam, module.project_services]
+  depends_on = [module.iam, module.project_services, module.backend_api]
 }

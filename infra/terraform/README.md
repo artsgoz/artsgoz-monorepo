@@ -126,3 +126,18 @@ After `cloud_build_repository` is enabled and Terraform is applied:
 - The Aksornsara project receives frontend and API triggers only.
 - Each trigger uses a Firebase deployer service account from its own project.
 - Terraform plans and approved applies use the corresponding project state bucket and `env/dev` state prefix.
+
+## Backend API (Cloud Run)
+
+`modules/backend-api` runs `artsgoz/artsgoz-backend` on Cloud Run. Set `backend_api` in the env's tfvars to enable it; the backend repo's `cloudbuild.yaml` then deploys on pushes to `develop`, `staging` and `prod`.
+
+1. Re-apply `bootstrap/artsgoz` so the Terraform deployer gets the extra roles.
+2. Link `artsgoz/artsgoz-backend` to the `artsgoz` connection as `artsgoz-artsgoz-backend`.
+3. Set `backend_api` and apply.
+4. Replace the placeholder DB password:
+
+   ```bash
+   printf '%s' '<password>' | gcloud secrets versions add artsgoz-backend-db-password --data-file=-
+   ```
+
+Migrations are not run by CI; run `./migrate up` before deploying code that needs them.
