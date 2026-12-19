@@ -3,7 +3,7 @@ hosting_custom_domains = {
   aksornsara-frontend = "aksornsara.artsgoz.com"
 }
 api_custom_domain         = "api.aksornsara.artsgoz.com"
-frontend_maintenance_mode = true
+frontend_maintenance_mode = false
 
 # Enable after this repository is linked through Cloud Build v2 in this project.
 cloud_build_repository = {
