@@ -41,6 +41,7 @@ variable "application_triggers" {
   type = map(object({
     filename              = string
     service_account_email = string
+    repository            = optional(string)
     substitutions         = optional(map(string), {})
     included_files        = optional(list(string), [])
     ignored_files         = optional(list(string), [])
@@ -79,7 +80,8 @@ variable "plan_bucket_location" {
 }
 
 locals {
-  repository                = "projects/${var.project_id}/locations/${var.location}/connections/${var.connection_name}/repositories/${var.repository_name}"
+  connection                = "projects/${var.project_id}/locations/${var.location}/connections/${var.connection_name}"
+  repository                = "${local.connection}/repositories/${var.repository_name}"
   terraform_service_account = "projects/${var.project_id}/serviceAccounts/${var.terraform_deployer_account_id}@${var.project_id}.iam.gserviceaccount.com"
 }
 
@@ -92,7 +94,7 @@ resource "google_cloudbuild_trigger" "application_push" {
   filename = each.value.filename
 
   repository_event_config {
-    repository = local.repository
+    repository = each.value.repository == null ? local.repository : "${local.connection}/repositories/${each.value.repository}"
 
     push {
       branch = var.branch
