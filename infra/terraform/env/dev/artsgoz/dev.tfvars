@@ -15,7 +15,7 @@ cloud_build_repository = {
   repository_name = "artsgoz-artsgoz-monorepo"
 }
 
-api_base_url = "https://tmp.dev.api.artsgoz.com/api"
+api_base_url = "https://dev.api.artsgoz.com/api"
 
 backend_api = {
   database = {
