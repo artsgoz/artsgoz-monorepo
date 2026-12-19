@@ -16,28 +16,26 @@ export function CreditsSummaryCard({ progressList }: CreditsSummaryCardProps) {
     backgroundColor: '#E992B4',
     color: '#FFFFFF',
     fontFamily: 'ChulaCharasNew, sans-serif',
-    fontSize: '18px',
+    fontSize: '16px',
     fontWeight: 700,
-    lineHeight: '24px',
+    lineHeight: '22px',
     textAlign: 'center',
-    padding: '16px 8px',
+    padding: '14px 8px',
     borderBottom: '1px solid #404041',
-    minHeight: '56px',
+    minHeight: '52px',
     whiteSpace: 'nowrap',
-    width: '180px',
   };
 
   const cellBodyStyle: React.CSSProperties = {
     backgroundColor: '#FFFFFF',
     textAlign: 'center',
     fontFamily: 'ChulaCharasNew, sans-serif',
-    fontSize: '20px',
+    fontSize: '19px',
     fontWeight: 700,
-    lineHeight: '28px',
-    padding: '16px 8px',
+    lineHeight: '26px',
+    padding: '14px 8px',
     verticalAlign: 'middle',
     whiteSpace: 'nowrap',
-    width: '180px',
   };
 
   const totalHeaderStyle: React.CSSProperties = {
@@ -54,12 +52,12 @@ export function CreditsSummaryCard({ progressList }: CreditsSummaryCardProps) {
 
   return (
     <div
-      className="max-w-full overflow-x-auto"
+      className="w-full max-w-[1062px] overflow-x-auto"
       style={{ fontFamily: 'ChulaCharasNew, sans-serif' }}
     >
-      {/* Rounded wrapper clips the table corners */}
-      <div style={{ borderRadius: '0px', overflow: 'hidden', border: BORDER }} className="max-w-full">
-        <table style={{ borderCollapse: 'collapse', width: 'max-content' }} className="max-w-full">
+      {/* Wrapper clips the table corners */}
+      <div style={{ borderRadius: '0px', overflow: 'hidden', border: BORDER }} className="w-full">
+        <table style={{ borderCollapse: 'collapse' }} className="w-full table-fixed min-w-[680px]">
           {/* Header Row */}
           <thead>
             <tr>

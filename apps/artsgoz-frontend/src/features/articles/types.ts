@@ -1,11 +1,26 @@
-export interface Article {
+export interface ArticleSummary {
   id: string;
+  slug?: string;
   title: string;
-  excerpt: string;
-  imageUrl: string;
+  year: string;
   date: string;
-  href: string;
   author: string;
+  excerpt: string;
   category: string;
-  content?: string[];
+  tags?: string[];
+  url: string;
+  readTime: string;
+  imageUrl?: string;
+  coverImage?: string;
+  href?: string;
 }
+
+export interface ArticleDetail extends ArticleSummary {
+  proofreader?: string;
+  illustrator?: string;
+  references?: string[];
+  content?: string[];
+  contentHtml?: string;
+}
+
+export type Article = ArticleDetail;
