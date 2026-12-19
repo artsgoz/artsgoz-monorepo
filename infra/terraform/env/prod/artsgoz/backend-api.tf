@@ -19,7 +19,6 @@ module "backend_api" {
   cors_allowed_origins = var.backend_api.cors_allowed_origins
   max_instances        = var.backend_api.max_instances
   domain               = var.backend_api.domain
-  db_password_secret   = var.backend_api.db_password_secret
 
   depends_on = [module.project_services]
 }

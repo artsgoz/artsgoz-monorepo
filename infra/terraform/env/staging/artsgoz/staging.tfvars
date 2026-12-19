@@ -19,19 +19,19 @@ api_base_url = "https://staging.api.artsgoz.com/api"
 
 # backend_api = {
 #   database = {
-#     host           = "<on-prem-db-host>"
-#     port           = "5432"
-#     user           = "<db-user>"
-#     name           = "artsgoz_staging"
-#     max_open_conns = 10
+#     host_secret     = "artsgoz-backend-db-host"
+#     user_secret     = "artsgoz-backend-db-user"
+#     password_secret = "artsgoz-backend-db-password"
+#     port            = "5432"
+#     name            = "artsgoz_staging"
+#     max_open_conns  = 10
 #   }
 #   cors_allowed_origins = [
 #     "https://staging.web.artsgoz.com",
 #     "https://staging.backoffice.artsgoz.com",
 #     "https://staging.aksornsara.artsgoz.com",
 #   ]
-#   max_instances      = 2
-#   repository_name    = "artsgoz-artsgoz-backend"
-#   domain             = "staging.api.artsgoz.com"
-#   db_password_secret = "artsgoz-backend-db-password"
+#   max_instances   = 2
+#   repository_name = "artsgoz-artsgoz-backend"
+#   domain          = "staging.api.artsgoz.com"
 # }

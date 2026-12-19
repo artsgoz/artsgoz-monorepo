@@ -133,9 +133,11 @@ After `cloud_build_repository` is enabled and Terraform is applied:
 
 1. Re-apply `bootstrap/artsgoz` so the Terraform deployer gets the extra roles.
 2. Link `artsgoz/artsgoz-backend` to the `artsgoz` connection as `artsgoz-artsgoz-backend`.
-3. Create the DB password secret named in `db_password_secret`:
+3. Create the DB secrets named in `backend_api.database`:
 
    ```bash
+   printf '%s' '<host>'     | gcloud secrets create artsgoz-backend-db-host --data-file=-
+   printf '%s' '<user>'     | gcloud secrets create artsgoz-backend-db-user --data-file=-
    printf '%s' '<password>' | gcloud secrets create artsgoz-backend-db-password --data-file=-
    ```
 

@@ -20,11 +20,12 @@ variable "upload_bucket_name" {
 
 variable "database" {
   type = object({
-    host           = string
-    port           = string
-    user           = string
-    name           = string
-    max_open_conns = number
+    host_secret     = string
+    user_secret     = string
+    password_secret = string
+    port            = string
+    name            = string
+    max_open_conns  = number
   })
 }
 
@@ -40,12 +41,14 @@ variable "domain" {
   type = string
 }
 
-variable "db_password_secret" {
-  type = string
-}
-
 locals {
   name = "artsgoz-backend"
+
+  db_secrets = {
+    DB_HOST     = var.database.host_secret
+    DB_USER     = var.database.user_secret
+    DB_PASSWORD = var.database.password_secret
+  }
 }
 
 resource "google_service_account" "runtime" {
@@ -114,9 +117,11 @@ resource "google_artifact_registry_repository_iam_member" "deployer" {
   member     = google_service_account.deployer.member
 }
 
-resource "google_secret_manager_secret_iam_member" "runtime_db_password" {
+resource "google_secret_manager_secret_iam_member" "runtime_db" {
+  for_each = toset(values(local.db_secrets))
+
   project   = var.project_id
-  secret_id = var.db_password_secret
+  secret_id = each.value
   role      = "roles/secretmanager.secretAccessor"
   member    = google_service_account.runtime.member
 }
@@ -140,9 +145,7 @@ resource "google_cloud_run_v2_service" "this" {
       dynamic "env" {
         for_each = {
           GIN_MODE             = "release"
-          DB_HOST              = var.database.host
           DB_PORT              = var.database.port
-          DB_USER              = var.database.user
           DB_NAME              = var.database.name
           DB_MAX_OPEN_CONNS    = tostring(var.database.max_open_conns)
           FIREBASE_PROJECT_ID  = var.project_id
@@ -155,12 +158,15 @@ resource "google_cloud_run_v2_service" "this" {
         }
       }
 
-      env {
-        name = "DB_PASSWORD"
-        value_source {
-          secret_key_ref {
-            secret  = var.db_password_secret
-            version = "latest"
+      dynamic "env" {
+        for_each = local.db_secrets
+        content {
+          name = env.key
+          value_source {
+            secret_key_ref {
+              secret  = env.value
+              version = "latest"
+            }
           }
         }
       }
@@ -177,7 +183,7 @@ resource "google_cloud_run_v2_service" "this" {
     ignore_changes = [template[0].containers[0].image, client, client_version]
   }
 
-  depends_on = [google_secret_manager_secret_iam_member.runtime_db_password]
+  depends_on = [google_secret_manager_secret_iam_member.runtime_db]
 }
 
 resource "google_cloud_run_v2_service_iam_member" "deployer" {

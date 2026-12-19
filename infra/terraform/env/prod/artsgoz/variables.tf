@@ -52,17 +52,17 @@ variable "backend_api" {
   description = "Go backend on Cloud Run. Null disables it."
   type = object({
     database = object({
-      host           = string
-      port           = string
-      user           = string
-      name           = string
-      max_open_conns = number
+      host_secret     = string
+      user_secret     = string
+      password_secret = string
+      port            = string
+      name            = string
+      max_open_conns  = number
     })
     cors_allowed_origins = list(string)
     max_instances        = number
     repository_name      = string
     domain               = string
-    db_password_secret   = string
   })
   default = null
 }
