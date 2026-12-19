@@ -40,6 +40,10 @@ variable "domain" {
   type = string
 }
 
+variable "db_password_secret" {
+  type = string
+}
+
 locals {
   name = "artsgoz-backend"
 }
@@ -110,27 +114,9 @@ resource "google_artifact_registry_repository_iam_member" "deployer" {
   member     = google_service_account.deployer.member
 }
 
-resource "google_secret_manager_secret" "db_password" {
-  project   = var.project_id
-  secret_id = "${local.name}-db-password"
-
-  replication {
-    auto {}
-  }
-}
-
-resource "google_secret_manager_secret_version" "db_password_placeholder" {
-  secret      = google_secret_manager_secret.db_password.id
-  secret_data = "replace-me"
-
-  lifecycle {
-    ignore_changes = [secret_data, enabled]
-  }
-}
-
 resource "google_secret_manager_secret_iam_member" "runtime_db_password" {
   project   = var.project_id
-  secret_id = google_secret_manager_secret.db_password.secret_id
+  secret_id = var.db_password_secret
   role      = "roles/secretmanager.secretAccessor"
   member    = google_service_account.runtime.member
 }
@@ -173,7 +159,7 @@ resource "google_cloud_run_v2_service" "this" {
         name = "DB_PASSWORD"
         value_source {
           secret_key_ref {
-            secret  = google_secret_manager_secret.db_password.secret_id
+            secret  = var.db_password_secret
             version = "latest"
           }
         }
@@ -191,10 +177,7 @@ resource "google_cloud_run_v2_service" "this" {
     ignore_changes = [template[0].containers[0].image, client, client_version]
   }
 
-  depends_on = [
-    google_secret_manager_secret_iam_member.runtime_db_password,
-    google_secret_manager_secret_version.db_password_placeholder,
-  ]
+  depends_on = [google_secret_manager_secret_iam_member.runtime_db_password]
 }
 
 resource "google_cloud_run_v2_service_iam_member" "deployer" {

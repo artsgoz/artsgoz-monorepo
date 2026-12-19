@@ -62,6 +62,7 @@ variable "backend_api" {
     max_instances        = number
     repository_name      = string
     domain               = string
+    db_password_secret   = string
   })
   default = null
 }

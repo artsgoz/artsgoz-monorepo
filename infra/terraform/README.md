@@ -133,12 +133,13 @@ After `cloud_build_repository` is enabled and Terraform is applied:
 
 1. Re-apply `bootstrap/artsgoz` so the Terraform deployer gets the extra roles.
 2. Link `artsgoz/artsgoz-backend` to the `artsgoz` connection as `artsgoz-artsgoz-backend`.
-3. Set `backend_api` and apply.
-4. Replace the placeholder DB password:
+3. Create the DB password secret named in `db_password_secret`:
 
    ```bash
-   printf '%s' '<password>' | gcloud secrets versions add artsgoz-backend-db-password --data-file=-
+   printf '%s' '<password>' | gcloud secrets create artsgoz-backend-db-password --data-file=-
    ```
+
+4. Set `backend_api` and apply.
 
 After apply, add the records from the `backend_api_dns_records` output at the DNS provider. Cloud Run issues the certificate once they resolve.
 

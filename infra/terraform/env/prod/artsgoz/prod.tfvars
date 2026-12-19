@@ -30,7 +30,8 @@ api_base_url = "https://api.artsgoz.com/api"
 #     "https://backoffice.artsgoz.com",
 #     "https://aksornsara.artsgoz.com",
 #   ]
-#   max_instances   = 4
-#   repository_name = "artsgoz-artsgoz-backend"
-#   domain          = "api.artsgoz.com"
+#   max_instances      = 4
+#   repository_name    = "artsgoz-artsgoz-backend"
+#   domain             = "api.artsgoz.com"
+#   db_password_secret = "artsgoz-backend-db-password"
 # }
