@@ -5,10 +5,10 @@ locals {
     aksornsara-frontend = {
       filename              = "apps/aksornsara-frontend/build/cloudbuild.yaml"
       service_account_email = module.iam.firebase_deployer_service_account_email
-      substitutions = {
+      substitutions = merge(local.firebase_substitutions, {
         _API_BASE_URL     = local.api_base_url
         _MAINTENANCE_MODE = tostring(var.frontend_maintenance_mode)
-      }
+      })
       included_files = [
         "apps/aksornsara-frontend/**",
         "libs/**",
