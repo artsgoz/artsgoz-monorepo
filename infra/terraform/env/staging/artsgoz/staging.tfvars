@@ -23,7 +23,7 @@ backend_api = {
     user_secret     = "artsgoz-backend-db-user"
     password_secret = "artsgoz-backend-db-password"
     port            = "5432"
-    name            = "artsgoz_staging"
+    name            = "artsgoz_artsgoz_web_staging"
     ssl_mode        = "require"
     max_open_conns  = 10
   }
