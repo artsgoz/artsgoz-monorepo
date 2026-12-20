@@ -14,8 +14,10 @@ data "google_firebase_web_app_config" "default" {
 }
 
 resource "google_project_iam_member" "aksornsara_firebase_viewer" {
+  for_each = toset(["roles/firebase.viewer", "roles/serviceusage.apiKeysViewer"])
+
   project = local.project_id
-  role    = "roles/firebase.viewer"
+  role    = each.value
   member  = "serviceAccount:terraform-deployer@artsgoz-aksornsara-web-staging.iam.gserviceaccount.com"
 }
 
@@ -30,4 +32,9 @@ locals {
 
 output "firebase_web_app_id" {
   value = google_firebase_web_app.default.app_id
+}
+
+moved {
+  from = google_project_iam_member.aksornsara_firebase_viewer
+  to   = google_project_iam_member.aksornsara_firebase_viewer["roles/firebase.viewer"]
 }
