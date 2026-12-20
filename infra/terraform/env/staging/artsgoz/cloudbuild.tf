@@ -3,9 +3,10 @@ locals {
     artsgoz-frontend = {
       filename              = "apps/artsgoz-frontend/build/cloudbuild.yaml"
       service_account_email = module.iam.firebase_deployer_service_account_email
-      substitutions = {
+      substitutions = merge(local.firebase_substitutions, {
+        _API_BASE_URL     = var.api_base_url
         _MAINTENANCE_MODE = tostring(var.frontend_maintenance_mode)
-      }
+      })
       included_files = [
         "apps/artsgoz-frontend/**",
         "libs/**",
@@ -21,9 +22,10 @@ locals {
     artsgoz-backoffice = {
       filename              = "apps/artsgoz-backoffice/build/cloudbuild.yaml"
       service_account_email = module.iam.firebase_deployer_service_account_email
-      substitutions = {
+      substitutions = merge(local.firebase_substitutions, {
+        _API_BASE_URL     = var.api_base_url
         _MAINTENANCE_MODE = tostring(var.backoffice_maintenance_mode)
-      }
+      })
       included_files = [
         "apps/artsgoz-backoffice/**",
         "libs/**",
@@ -49,7 +51,7 @@ module "cloud_build" {
   repository_name               = var.cloud_build_repository.repository_name
   branch                        = "^staging$"
   environment                   = local.environment
-  application_triggers          = local.application_triggers
+  application_triggers          = merge(local.application_triggers, local.backend_triggers)
   terraform_deployer_account_id = "terraform-deployer"
   terraform_root                = "infra/terraform/env/staging/artsgoz"
   terraform_var_file            = "staging.tfvars"
@@ -57,5 +59,5 @@ module "cloud_build" {
   plan_bucket_name              = "${local.project_id}-terraform-plans"
   plan_bucket_location          = var.region
 
-  depends_on = [module.iam, module.project_services]
+  depends_on = [module.iam, module.project_services, module.backend_api]
 }

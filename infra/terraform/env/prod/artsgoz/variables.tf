@@ -41,3 +41,29 @@ variable "cloud_build_repository" {
   default  = null
   nullable = true
 }
+
+variable "api_base_url" {
+  description = "Backend URL including /api, supplied to frontend builds as VITE_API_BASE_URL."
+  type        = string
+  default     = ""
+}
+
+variable "backend_api" {
+  description = "Go backend on Cloud Run. Null disables it."
+  type = object({
+    database = object({
+      host_secret     = string
+      user_secret     = string
+      password_secret = string
+      port            = string
+      name            = string
+      ssl_mode        = string
+      max_open_conns  = number
+    })
+    cors_allowed_origins = list(string)
+    max_instances        = number
+    repository_name      = string
+    domain               = string
+  })
+  default = null
+}

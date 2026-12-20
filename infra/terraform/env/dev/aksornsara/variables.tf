@@ -37,30 +37,6 @@ variable "frontend_maintenance_mode" {
   default     = false
 }
 
-variable "firebase_api_key" {
-  description = "Firebase Auth API key"
-  type        = string
-  default     = "AIzaSyAS-GTc1ZsZ4XZSLmFFqwU1oxdU1DUYnf0"
-}
-
-variable "firebase_auth_domain" {
-  description = "Firebase Auth Domain"
-  type        = string
-  default     = "artsgoz-aksornsara-web-develop.firebaseapp.com"
-}
-
-variable "firebase_project_id" {
-  description = "Firebase Project ID"
-  type        = string
-  default     = "artartsgoz-aksornsara-web-develop"
-}
-
-variable "firebase_app_id" {
-  description = "Firebase App ID"
-  type        = string
-  default     = "1:680736603215:web:c1034600fd094fba153e3a"
-}
-
 variable "cloud_build_repository" {
   description = "Existing Cloud Build v2 repository connection. Null disables application triggers."
   type = object({
@@ -70,4 +46,16 @@ variable "cloud_build_repository" {
   })
   default  = null
   nullable = true
+}
+
+variable "api_base_url" {
+  description = "Backend URL including /api, supplied to frontend builds as VITE_API_BASE_URL."
+  type        = string
+  default     = ""
+}
+
+variable "firebase_web_app_id" {
+  description = "Firebase web app ID in the matching artsgoz project, from its firebase_web_app_id output. Null keeps the frontend's built-in config."
+  type        = string
+  default     = null
 }

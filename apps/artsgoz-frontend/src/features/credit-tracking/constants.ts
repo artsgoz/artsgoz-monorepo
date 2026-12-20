@@ -51,10 +51,11 @@ export const MINOR_OPTIONS = [
   'minors.world_literature',
 ];
 
+export const DEFAULT_CURRICULUM = 'curriculums.cur2566';
+
 export const CURRICULUM_OPTIONS = [
   'profile.select_curriculum',
-  'curriculums.cur2565',
-  'curriculums.cur2568',
+  DEFAULT_CURRICULUM,
 ];
 
 export const MOCK_SUBJECTS: Subject[] = [

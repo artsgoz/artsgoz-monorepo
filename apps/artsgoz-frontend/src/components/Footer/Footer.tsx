@@ -69,7 +69,7 @@ export function Footer() {
                   href={link.href}
                   target={link.isExternal ? '_blank' : undefined}
                   rel={link.isExternal ? 'noopener noreferrer' : undefined}
-                  className="w-10 h-10 rounded-full bg-white border border-[#E992B4]/40 flex items-center justify-center text-[#DE5D8F] hover:bg-[#DE5D8F] hover:text-white transition-all shadow-2xs"
+                  className="w-10 h-10 rounded-full bg-white border border-[#E992B4]/40 flex items-center justify-center text-[#DE5D8F] hover:bg-[#F5F5F6] transition-colors shadow-2xs"
                   aria-label={t(link.label)}
                 >
                   {link.icon}

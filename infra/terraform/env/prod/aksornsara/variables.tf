@@ -47,3 +47,15 @@ variable "cloud_build_repository" {
   default  = null
   nullable = true
 }
+
+variable "api_base_url" {
+  description = "Backend URL including /api, supplied to frontend builds as VITE_API_BASE_URL."
+  type        = string
+  default     = ""
+}
+
+variable "firebase_web_app_id" {
+  description = "Firebase web app ID in the matching artsgoz project, from its firebase_web_app_id output. Null keeps the frontend's built-in config."
+  type        = string
+  default     = null
+}
