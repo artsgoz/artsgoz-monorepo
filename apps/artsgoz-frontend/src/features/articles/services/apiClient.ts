@@ -28,6 +28,7 @@ export interface PublicArticleItem {
   meta_description?: string;
   seo_meta_description?: string;
   references?: string[];
+  footnotes?: string[];
   view_count?: number;
   views_count?: number;
   status?: string;

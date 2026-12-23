@@ -425,6 +425,26 @@ export function ArticleDetailSection() {
           </div>
         )}
 
+        {/* ── Footnotes Section ("เชิงอรรถ" - Paper bottom margin style) ── */}
+        {article.footnotes && article.footnotes.length > 0 && (
+          <section
+            aria-label={t('detail.footnotes', { defaultValue: 'เชิงอรรถ' })}
+            className="flex flex-col gap-2.5 w-full pt-4"
+          >
+            <div className="w-40 sm:w-52 border-t border-[#99999A]/80" />
+            <span className="font-serif text-[12.5px] font-bold text-[#8B8B8C] tracking-wide">
+              {t('detail.footnotes', { defaultValue: 'เชิงอรรถ' })}
+            </span>
+            <ol className="m-0 pl-5 list-decimal flex flex-col gap-1.5 font-serif text-[13.5px] sm:text-[14.5px] leading-[24px] text-[#4A4A4A]">
+              {article.footnotes.map((note: string, idx: number) => (
+                <li key={idx} className="pl-1 break-words">
+                  {note}
+                </li>
+              ))}
+            </ol>
+          </section>
+        )}
+
         {/* ── References Section ("รายการอ้างอิง") ── */}
         {article.references && article.references.length > 0 && (
           <div className="flex flex-col gap-4 w-full pt-6 border-t border-gray-200">

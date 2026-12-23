@@ -192,9 +192,9 @@ export default function MajorDetailPage() {
                       key={item.key}
                       type="button"
                       onClick={() => setActiveSection(item.key)}
-                      className={`text-left px-3.5 py-2 rounded-[8px] text-[18px] sm:text-[20px] leading-snug whitespace-nowrap border-none cursor-pointer transition-colors ${
+                      className={`text-left px-3.5 py-2 rounded-[8px] text-[18px] sm:text-[20px] leading-snug whitespace-nowrap border-none outline-none focus:outline-none cursor-pointer transition-colors ${
                         isActive
-                          ? 'bg-[#F5F5F6] md:bg-transparent text-[#000000] font-bold'
+                          ? 'bg-transparent text-[#DE5D8F] font-bold'
                           : 'bg-transparent text-[#6D6D6D] hover:bg-[#F5F5F6] hover:text-[#1A1C1C] font-normal'
                       }`}
                     >
@@ -404,11 +404,11 @@ export default function MajorDetailPage() {
                     {isEn ? 'Career Pathways' : 'แนวทางอาชีพหลังสำเร็จการศึกษา'}
                   </h2>
 
-                  <div className="flex flex-col gap-3.5">
+                  <div className="flex flex-col gap-5">
                     {major.careers.map((career, idx) => (
                       <div
                         key={idx}
-                        className="rounded-[12px] border border-[#ECECEC] bg-white hover:bg-[#F5F5F6] transition-colors p-5 flex items-start gap-4"
+                        className="flex items-start gap-4 py-1"
                       >
                         <div className="w-10 h-10 rounded-[10px] bg-[#F5F5F6] text-[#404041] flex items-center justify-center shrink-0 mt-0.5">
                           <Briefcase size={19} strokeWidth={1.8} />

@@ -46,6 +46,7 @@ export interface ArticleDto {
   category_name?: string;
   tags?: Array<{ id: number; name: string; slug: string }> | string[];
   references?: string[];
+  footnotes?: string[];
   meta_title?: string;
   meta_description?: string;
   seo_meta_description?: string;
