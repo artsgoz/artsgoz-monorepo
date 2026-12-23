@@ -99,6 +99,7 @@ export function toArticle(
     proofreader: item.proofreader_credit || undefined,
     illustrator: item.illustrator_credit || undefined,
     references: Array.isArray(item.references) ? item.references : undefined,
+    footnotes: Array.isArray(item.footnotes) ? item.footnotes : undefined,
     ...(item.meta_description || item.seo_meta_description
       ? { metaDescription: item.meta_description || item.seo_meta_description }
       : {}),
