@@ -31,16 +31,30 @@ interface InternshipReview {
 
 const ITEMS_PER_PAGE = 6;
 
-function formatShortTimestamp(iso?: string): string {
-  if (!iso) return '—';
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return iso;
-  const day = d.getDate();
-  const month = d.getMonth() + 1;
-  const year = String(d.getFullYear()).slice(-2);
-  const hh = String(d.getHours()).padStart(2, '0');
-  const mm = String(d.getMinutes()).padStart(2, '0');
-  return `${day}/${month}/${year} ${hh}:${mm}`;
+function formatShortTimestamp(iso?: string, fallbackDate?: string): string {
+  if (iso) {
+    const d = new Date(iso);
+    if (!Number.isNaN(d.getTime()) && d.getFullYear() >= 1971) {
+      const day = d.getDate();
+      const month = d.getMonth() + 1;
+      const year = String(d.getFullYear()).slice(-2);
+      const hh = String(d.getHours()).padStart(2, '0');
+      const mm = String(d.getMinutes()).padStart(2, '0');
+      return `${day}/${month}/${year} ${hh}:${mm}`;
+    }
+  }
+  if (fallbackDate && fallbackDate.trim()) {
+    const trimmed = fallbackDate.trim();
+    const d = new Date(trimmed);
+    if (!Number.isNaN(d.getTime()) && d.getFullYear() >= 1971) {
+      const day = d.getDate();
+      const month = d.getMonth() + 1;
+      const year = String(d.getFullYear()).slice(-2);
+      return `${day}/${month}/${year}`;
+    }
+    return trimmed;
+  }
+  return '—';
 }
 
 export function AdminReviewsPage({
@@ -77,6 +91,7 @@ export function AdminReviewsPage({
         cons?: string;
         interview_review?: string;
         author: string;
+        date?: string;
         status: string;
         created_at: string;
       }[];
@@ -98,7 +113,20 @@ export function AdminReviewsPage({
                 : status === 'rejected'
                   ? 'ปฏิเสธแล้ว'
                   : 'รอตรวจสอบ';
-            const ts = new Date(review.created_at).getTime();
+            const primaryDate = review.created_at
+              ? new Date(review.created_at)
+              : null;
+            const fallbackDate = review.date ? new Date(review.date) : null;
+            const validDate =
+              primaryDate &&
+              !Number.isNaN(primaryDate.getTime()) &&
+              primaryDate.getFullYear() >= 1971
+                ? primaryDate
+                : fallbackDate &&
+                    !Number.isNaN(fallbackDate.getTime()) &&
+                    fallbackDate.getFullYear() >= 1971
+                  ? fallbackDate
+                  : null;
             return {
               id: review.id,
               company: review.company,
@@ -110,8 +138,8 @@ export function AdminReviewsPage({
               cons: review.cons,
               interviewReview: review.interview_review,
               reviewerName: review.author,
-              createdAtMs: Number.isNaN(ts) ? 0 : ts,
-              timestamp: formatShortTimestamp(review.created_at),
+              createdAtMs: validDate ? validDate.getTime() : 0,
+              timestamp: formatShortTimestamp(review.created_at, review.date),
               status,
               tag,
             };

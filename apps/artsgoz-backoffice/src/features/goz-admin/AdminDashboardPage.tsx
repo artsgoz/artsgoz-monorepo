@@ -76,12 +76,50 @@ function formatCompactCount(value?: number | null): string {
   return safe.toLocaleString('th-TH');
 }
 
+function parseFlexibleDate(raw?: string | null): Date | null {
+  if (!raw) return null;
+  const trimmed = raw.trim();
+  if (!trimmed) return null;
+
+  // Explicitly parse DD/MM/YYYY (including Buddhist Era years > 2400)
+  // so dates like "10/12/2026" are never swapped to US MM/DD/YYYY.
+  const dmyMatch = trimmed.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
+  if (dmyMatch) {
+    const day = Number(dmyMatch[1]);
+    const month = Number(dmyMatch[2]);
+    let year = Number(dmyMatch[3]);
+    if (year > 2400) year -= 543;
+    const parsed = new Date(year, month - 1, day);
+    if (
+      parsed.getFullYear() === year &&
+      parsed.getMonth() === month - 1 &&
+      parsed.getDate() === day &&
+      year >= 1971
+    ) {
+      return parsed;
+    }
+    return null;
+  }
+
+  const parsed = new Date(trimmed);
+  if (Number.isNaN(parsed.getTime()) || parsed.getFullYear() < 1971) {
+    return null;
+  }
+  return parsed;
+}
+
 function formatRelativeThaiDate(iso?: string | null): string {
-  if (!iso) return '—';
-  const date = new Date(iso);
-  if (Number.isNaN(date.getTime())) return '—';
+  const date = parseFlexibleDate(iso);
+  if (!date) return '—';
   const diffMs = Date.now() - date.getTime();
   const diffHours = Math.floor(diffMs / (1000 * 60 * 60));
+  if (diffHours < 0) {
+    return date.toLocaleDateString('th-TH', {
+      day: 'numeric',
+      month: 'short',
+      year: '2-digit',
+    });
+  }
   if (diffHours < 1) return 'เมื่อสักครู่';
   if (diffHours < 24) return `${diffHours} ชั่วโมงที่แล้ว`;
   const diffDays = Math.floor(diffHours / 24);
@@ -101,7 +139,9 @@ export function AdminDashboardPage() {
   const [exporting, setExporting] = useState(false);
 
   const [loading, setLoading] = useState(true);
-  const [apiConnected, setApiConnected] = useState<boolean | null>(null);
+  const [apiStatus, setApiStatus] = useState<
+    'ok' | 'partial' | 'error' | null
+  >(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
   const [overview, setOverview] = useState<GozOverviewResponse | null>(null);
@@ -131,22 +171,24 @@ export function AdminDashboardPage() {
         let anySucceeded = false;
         const errors: string[] = [];
 
+        const pushError = (reason: unknown, fallback: string) => {
+          errors.push(reason instanceof Error ? reason.message : fallback);
+        };
+
         let loadedOverview: GozOverviewResponse | null = null;
         if (gozRes.status === 'fulfilled' && gozRes.value?.data) {
           loadedOverview = gozRes.value.data;
           setOverview(loadedOverview);
           anySucceeded = true;
         } else if (gozRes.status === 'rejected') {
-          errors.push(
-            gozRes.reason instanceof Error
-              ? gozRes.reason.message
-              : 'โหลดภาพรวมระบบ ก.อศ. ไม่สำเร็จ',
-          );
+          pushError(gozRes.reason, 'โหลดภาพรวมระบบ ก.อศ. ไม่สำเร็จ');
         }
 
         if (statsRes.status === 'fulfilled' && statsRes.value?.data) {
           setStats(statsRes.value.data);
           anySucceeded = true;
+        } else if (statsRes.status === 'rejected') {
+          pushError(statsRes.reason, 'โหลดสถิติบทความไม่สำเร็จ');
         }
 
         if (
@@ -162,14 +204,19 @@ export function AdminDashboardPage() {
             })),
           );
           anySucceeded = true;
-        } else if (loadedOverview?.monthly_activity?.length) {
-          setTrends(
-            loadedOverview.monthly_activity.map((m) => ({
-              month: m.month,
-              label: m.month,
-              views: Number(m.count ?? 0),
-            })),
-          );
+        } else {
+          if (trendsRes.status === 'rejected') {
+            pushError(trendsRes.reason, 'โหลดแนวโน้มรายเดือนไม่สำเร็จ');
+          }
+          if (loadedOverview?.monthly_activity?.length) {
+            setTrends(
+              loadedOverview.monthly_activity.map((m) => ({
+                month: m.month,
+                label: m.month,
+                views: Number(m.count ?? 0),
+              })),
+            );
+          }
         }
 
         if (
@@ -184,16 +231,21 @@ export function AdminDashboardPage() {
             })),
           );
           anySucceeded = true;
-        } else if (loadedOverview?.top_articles?.length) {
-          setTopArticles(
-            loadedOverview.top_articles.map((a, idx) => ({
-              id: a.id || idx + 1,
-              title: a.title,
-              slug: a.id,
-              view_count: Number(a.views ?? 0),
-              published_at: a.created_at,
-            })),
-          );
+        } else {
+          if (topArticlesRes.status === 'rejected') {
+            pushError(topArticlesRes.reason, 'โหลดบทความยอดนิยมไม่สำเร็จ');
+          }
+          if (loadedOverview?.top_articles?.length) {
+            setTopArticles(
+              loadedOverview.top_articles.map((a, idx) => ({
+                id: a.id || idx + 1,
+                title: a.title,
+                slug: a.id,
+                view_count: Number(a.views ?? 0),
+                published_at: a.created_at,
+              })),
+            );
+          }
         }
 
         if (
@@ -205,6 +257,8 @@ export function AdminDashboardPage() {
           );
           setCategories(sortedCats);
           anySucceeded = true;
+        } else if (categoriesRes.status === 'rejected') {
+          pushError(categoriesRes.reason, 'โหลดหมวดหมู่บทความไม่สำเร็จ');
         }
 
         if (loadedOverview?.recent_audit_logs?.length) {
@@ -219,9 +273,15 @@ export function AdminDashboardPage() {
           );
         }
 
-        setApiConnected(anySucceeded);
-        if (!anySucceeded && errors.length > 0) {
-          setErrorMessage(errors[0]);
+        if (anySucceeded && errors.length === 0) {
+          setApiStatus('ok');
+          setErrorMessage(null);
+        } else if (anySucceeded && errors.length > 0) {
+          setApiStatus('partial');
+          setErrorMessage(errors.join(' • '));
+        } else {
+          setApiStatus('error');
+          setErrorMessage(errors[0] ?? 'ไม่สามารถเชื่อมต่อเซิร์ฟเวอร์ได้');
         }
       })
       .finally(() => {
@@ -249,7 +309,7 @@ export function AdminDashboardPage() {
     );
   }, [activities, search]);
 
-  const chartPoints = useMemo(() => {
+  const { chartPoints, yTicks } = useMemo(() => {
     const displayMonths =
       trends.length > 0
         ? trends.slice(-6)
@@ -265,11 +325,17 @@ export function AdminDashboardPage() {
       ...displayMonths.map((m) => Number(m.views ?? m.visits ?? 0)),
       1,
     );
+    const chartTop = 30;
+    const chartBottom = 165;
+    const chartHeight = chartBottom - chartTop;
     const count = displayMonths.length;
-    return displayMonths.map((item, idx) => {
+    const points = displayMonths.map((item, idx) => {
       const views = Number(item.views ?? item.visits ?? 0);
-      const x = count === 1 ? 250 : 40 + (idx * 420) / (count - 1);
-      const y = views === 0 ? 155 : 150 - Math.round((views / maxViews) * 120);
+      const x = count === 1 ? 268 : 64 + (idx * 408) / (count - 1);
+      const y =
+        views === 0
+          ? chartBottom
+          : chartBottom - Math.round((views / maxViews) * chartHeight);
       return {
         label: item.label || item.month,
         views,
@@ -277,6 +343,16 @@ export function AdminDashboardPage() {
         y,
       };
     });
+    const tickValues =
+      maxViews >= 2 ? [maxViews, Math.round(maxViews / 2), 0] : [1, 0];
+    const ticks = tickValues.map((value) => ({
+      value,
+      y:
+        value === 0
+          ? chartBottom
+          : chartBottom - Math.round((value / maxViews) * chartHeight),
+    }));
+    return { chartPoints: points, yTicks: ticks };
   }, [trends]);
 
   const polylineStr = chartPoints.map((p) => `${p.x},${p.y}`).join(' ');
@@ -372,12 +448,13 @@ export function AdminDashboardPage() {
         {!loading && errorMessage && (
           <div
             role="status"
-            className="flex items-center gap-3 px-4 py-3 rounded-[12px] bg-[#F7F7F8] border border-[#E5E5E7] text-[#545455] text-[14px]"
+            className="flex items-center gap-3 px-4 py-3 rounded-[12px] bg-[#FFF8FA] border border-[#F3C6D7] text-[#545455] text-[14px]"
           >
             <AlertCircle size={18} className="text-[#DE5D8F] shrink-0" />
             <span>
-              ยังไม่สามารถดึงข้อมูลสถิติจากเซิร์ฟเวอร์ได้ ({errorMessage}) —
-              ข้อมูลจะแสดงอัตโนมัติเมื่อเข้าสู่ระบบและเชื่อมต่อ Backend API
+              {apiStatus === 'partial'
+                ? `ไม่สามารถดึงข้อมูลบางส่วนจากเซิร์ฟเวอร์ได้ (${errorMessage}) — บางรายการอาจแสดงผลไม่ครบถ้วน`
+                : `ยังไม่สามารถดึงข้อมูลสถิติจากเซิร์ฟเวอร์ได้ (${errorMessage}) — ข้อมูลจะแสดงอัตโนมัติเมื่อเข้าสู่ระบบและเชื่อมต่อ Backend API`}
             </span>
           </div>
         )}
@@ -482,20 +559,25 @@ export function AdminDashboardPage() {
         {/* Middle Row */}
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
           <div className="lg:col-span-8 bg-white rounded-[16px] p-6 border border-[#EFEFF1] shadow-[0_4px_16px_rgba(0,0,0,0.05)] flex flex-col">
-            <div className="mb-4">
-              <h2 className="text-[#1A1C1C] font-bold text-[20px] m-0">
-                ภาพรวมการเข้าชม
-              </h2>
-              <p className="text-[#DE5D8F] text-[14px] m-0 mt-0.5">
-                แนวโน้มจำนวนผู้เข้าชมและกิจกรรมรายเดือน
-              </p>
+            <div className="mb-4 flex items-start justify-between gap-3">
+              <div>
+                <h2 className="text-[#1A1C1C] font-bold text-[20px] m-0">
+                  ภาพรวมการเข้าชม
+                </h2>
+                <p className="text-[#DE5D8F] text-[14px] m-0 mt-0.5">
+                  แนวโน้มจำนวนผู้เข้าชมและกิจกรรมรายเดือน
+                </p>
+              </div>
+              <span className="text-[#8B8B8C] text-[12px] font-medium whitespace-nowrap pt-1">
+                หน่วย: ครั้ง
+              </span>
             </div>
 
             <div className="w-full relative h-[230px]">
               <svg
-                viewBox="0 0 500 180"
+                viewBox="0 0 500 192"
                 className="w-full h-full overflow-visible"
-                preserveAspectRatio="none"
+                preserveAspectRatio="xMidYMid meet"
               >
                 <defs>
                   <linearGradient
@@ -510,10 +592,37 @@ export function AdminDashboardPage() {
                   </linearGradient>
                 </defs>
 
-                <line x1="20" y1="30" x2="480" y2="30" stroke="#EFEFF1" />
-                <line x1="20" y1="75" x2="480" y2="75" stroke="#EFEFF1" />
-                <line x1="20" y1="120" x2="480" y2="120" stroke="#EFEFF1" />
-                <line x1="20" y1="165" x2="480" y2="165" stroke="#EFEFF1" />
+                <line x1="52" y1="30" x2="484" y2="30" stroke="#EFEFF1" />
+                <line x1="52" y1="75" x2="484" y2="75" stroke="#EFEFF1" />
+                <line x1="52" y1="120" x2="484" y2="120" stroke="#EFEFF1" />
+                <line x1="52" y1="165" x2="484" y2="165" stroke="#EFEFF1" />
+
+                {yTicks.map((tick) => (
+                  <text
+                    key={`ytick-${tick.value}`}
+                    x="44"
+                    y={tick.y + 4}
+                    textAnchor="end"
+                    fontSize="11"
+                    fill="#8B8B8C"
+                  >
+                    {formatCompactCount(tick.value)}
+                  </text>
+                ))}
+
+                {chartPoints.map((pt) => (
+                  <text
+                    key={`xlabel-${pt.label}`}
+                    x={pt.x}
+                    y="184"
+                    textAnchor="middle"
+                    fontSize="11"
+                    fontWeight="bold"
+                    fill="#9E4266"
+                  >
+                    {pt.label}
+                  </text>
+                ))}
 
                 {trends.length > 0 && (
                   <>
@@ -529,54 +638,68 @@ export function AdminDashboardPage() {
                       strokeLinecap="round"
                       strokeLinejoin="round"
                     />
-                    {chartPoints.map((pt, i) => (
-                      <g
-                        key={pt.label}
-                        className="cursor-pointer"
-                        onMouseEnter={() => setHoveredIndex(i)}
-                        onMouseLeave={() => setHoveredIndex(null)}
-                      >
-                        <circle
-                          cx={pt.x}
-                          cy={pt.y}
-                          r={hoveredIndex === i ? 6 : 4}
-                          fill="#FFFFFF"
-                          stroke="#DE5D8F"
-                          strokeWidth="2.5"
-                        />
-                        {hoveredIndex === i && (
-                          <g>
-                            <rect
-                              x={pt.x - 32}
-                              y={pt.y - 32}
-                              width="64"
-                              height="22"
-                              rx="6"
-                              fill="#1A1C1C"
-                            />
-                            <text
-                              x={pt.x}
-                              y={pt.y - 17}
-                              textAnchor="middle"
-                              fill="#FFFFFF"
-                              fontSize="11"
-                              fontWeight="bold"
-                            >
-                              {formatCompactCount(pt.views)}
-                            </text>
-                          </g>
-                        )}
-                      </g>
-                    ))}
+                    {chartPoints.map((pt, i) => {
+                      const colWidth =
+                        chartPoints.length > 1
+                          ? 408 / (chartPoints.length - 1)
+                          : 408;
+                      const tooltipWidth = 132;
+                      const tooltipX = Math.min(
+                        Math.max(pt.x - tooltipWidth / 2, 54),
+                        484 - tooltipWidth,
+                      );
+                      const tooltipY = Math.max(pt.y - 34, 4);
+                      return (
+                        <g
+                          key={pt.label}
+                          className="cursor-pointer"
+                          onMouseEnter={() => setHoveredIndex(i)}
+                          onMouseLeave={() => setHoveredIndex(null)}
+                        >
+                          <title>{`${pt.label}: ${formatCompactCount(pt.views)} ครั้ง`}</title>
+                          <rect
+                            x={pt.x - colWidth / 2}
+                            y="20"
+                            width={colWidth}
+                            height="145"
+                            fill="transparent"
+                          />
+                          <circle
+                            cx={pt.x}
+                            cy={pt.y}
+                            r={hoveredIndex === i ? 6 : 4}
+                            fill="#FFFFFF"
+                            stroke="#DE5D8F"
+                            strokeWidth="2.5"
+                          />
+                          {hoveredIndex === i && (
+                            <g style={{ pointerEvents: 'none' }}>
+                              <rect
+                                x={tooltipX}
+                                y={tooltipY}
+                                width={tooltipWidth}
+                                height="24"
+                                rx="6"
+                                fill="#1A1C1C"
+                              />
+                              <text
+                                x={tooltipX + tooltipWidth / 2}
+                                y={tooltipY + 16}
+                                textAnchor="middle"
+                                fill="#FFFFFF"
+                                fontSize="11"
+                                fontWeight="bold"
+                              >
+                                {`${pt.label}: ${formatCompactCount(pt.views)} ครั้ง`}
+                              </text>
+                            </g>
+                          )}
+                        </g>
+                      );
+                    })}
                   </>
                 )}
               </svg>
-
-              <div className="flex justify-between px-4 sm:px-8 pt-2 text-[#9E4266] text-[12px] font-bold tracking-wide">
-                {chartPoints.map((pt) => (
-                  <span key={pt.label}>{pt.label}</span>
-                ))}
-              </div>
             </div>
           </div>
 
@@ -749,15 +872,24 @@ export function AdminDashboardPage() {
                   <span>
                     {loading
                       ? 'กำลังตรวจสอบ...'
-                      : apiConnected
+                      : apiStatus === 'ok'
                         ? 'ปกติ'
-                        : 'รอการเชื่อมต่อ'}
+                        : apiStatus === 'partial'
+                          ? 'ผิดพลาดบางส่วน'
+                          : 'รอการเชื่อมต่อ'}
                   </span>
                 </div>
                 <div className="w-full h-2 rounded-full bg-white/30 overflow-hidden">
                   <div
                     className="h-full rounded-full bg-white transition-all"
-                    style={{ width: apiConnected ? '100%' : '20%' }}
+                    style={{
+                      width:
+                        apiStatus === 'ok'
+                          ? '100%'
+                          : apiStatus === 'partial'
+                            ? '60%'
+                            : '20%',
+                    }}
                   />
                 </div>
               </div>
