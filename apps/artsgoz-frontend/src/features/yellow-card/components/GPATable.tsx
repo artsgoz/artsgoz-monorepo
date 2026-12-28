@@ -212,7 +212,7 @@ export function GPATable({ subjects }: GPATableProps) {
             {termCalculations.map((calc, index) => {
               const hasData = calc.hasData !== false && (calc.ca > 0 || calc.cg > 0);
               return (
-                <tr key={index} className="hover:bg-[#FCEFF4]/5 transition-colors">
+                <tr key={index} className="hover:bg-[#F5F5F6] transition-colors">
                   <td className="py-3.5 px-4 text-left font-bold text-black border-r border-[#D0D0D1]/30 whitespace-pre truncate">{calc.semester}</td>
                   <td className="py-3.5 px-4 font-mono text-black border-r border-[#D0D0D1]/30">
                     {hasData ? calc.ca.toFixed(2) : '..........'}

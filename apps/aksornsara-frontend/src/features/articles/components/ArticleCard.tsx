@@ -3,24 +3,76 @@ import { useNavigate } from 'react-router';
 import { Bookmark } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import mockImage from '../../../assets/ArticleBannerMock.jpg';
+import { formatYearTag } from '../constants.js';
+import { publicArticlesApi } from '../services/apiClient.js';
+import type { ArticleSummary } from '../types.js';
 
 interface ArticleCardProps {
   id: string;
+  slug?: string;
   title: string;
   author: string;
   date: string;
   category: string;
+  year?: string;
+  excerpt?: string;
   imageUrl?: string;
   compact?: boolean;
   onBookmarkChange?: (id: string, bookmarked: boolean) => void;
 }
 
+export function ArticleCardSkeleton({ compact = false }: { compact?: boolean }) {
+  if (compact) {
+    return (
+      <div className="bg-[#F7F8F9] rounded-[16px] p-3.5 flex flex-col gap-3 w-full animate-pulse">
+        <div className="w-full aspect-[16/10] rounded-[12px] bg-gray-200" />
+        <div className="flex items-center justify-between gap-2">
+          <div className="h-6 w-16 rounded-[11px] bg-pink-100/80" />
+          <div className="w-7 h-7 rounded-[8px] bg-gray-200" />
+        </div>
+        <div className="h-5 w-4/5 rounded bg-gray-200" />
+        <div className="h-4 w-3/5 rounded bg-gray-200/80" />
+      </div>
+    );
+  }
+
+  return (
+    <div className="bg-[#F7F8F9] rounded-[16px] w-full max-w-[512px] overflow-hidden animate-pulse">
+      <div className="flex flex-col p-4 w-full xl:hidden gap-3">
+        <div className="w-full aspect-[16/10] sm:aspect-[16/9] rounded-[12px] bg-gray-200" />
+        <div className="flex items-center justify-between">
+          <div className="h-7 w-20 rounded-[11px] bg-pink-100/80" />
+          <div className="w-9 h-9 rounded-[8px] bg-gray-200" />
+        </div>
+        <div className="h-6 w-4/5 rounded bg-gray-200" />
+        <div className="h-4 w-1/2 rounded bg-gray-200/80" />
+      </div>
+      <div className="hidden xl:block relative h-[356px] w-[512px]">
+        <div className="absolute left-[32px] top-[22px] w-[248px] h-[312px] rounded-[12px] bg-gray-200" />
+        <div className="absolute right-[22px] top-[22px] flex items-center gap-2">
+          <div className="h-[40px] w-24 rounded-[11px] bg-pink-100/80" />
+          <div className="w-[40px] h-[40px] rounded-[8px] bg-gray-200" />
+        </div>
+        <div className="absolute left-[304px] top-[107px] w-[194px] flex flex-col gap-4">
+          <div className="h-6 w-full rounded bg-gray-200" />
+          <div className="h-6 w-4/5 rounded bg-gray-200" />
+          <div className="h-4 w-3/4 rounded bg-gray-200/80 mt-2" />
+          <div className="h-4 w-1/2 rounded bg-gray-200/80" />
+        </div>
+      </div>
+    </div>
+  );
+}
+
 export function ArticleCard({
   id,
+  slug,
   title,
   author,
   date,
   category,
+  year,
+  excerpt,
   imageUrl,
   compact = false,
   onBookmarkChange,
@@ -66,15 +118,39 @@ export function ArticleCard({
 
   const translatedTitle = title.startsWith('mock.') ? t(title) : title;
   const translatedAuthor = author.startsWith('mock.') ? t(author) : author;
-  const translatedCategory = category.startsWith('categories.')
-    ? t(category)
-    : category;
+  const yearTag = formatYearTag(year, date);
+  const routeKey = slug || id;
+
+  const handleNavigate = () => {
+    const articleSummary: ArticleSummary = {
+      id,
+      slug,
+      title: translatedTitle,
+      author: translatedAuthor,
+      date,
+      year: year || '',
+      category,
+      excerpt: excerpt || '',
+      url: `/articles/${routeKey}`,
+      href: `/articles/${routeKey}`,
+      readTime: '',
+      imageUrl,
+    };
+    navigate(`/articles/${encodeURIComponent(routeKey)}`, {
+      state: { articleSummary },
+    });
+  };
+
+  const handlePrefetch = () => {
+    publicArticlesApi.prefetchArticleBySlug(routeKey);
+  };
 
   // Compact variant for "อ่านต่อ" (Read More) 4-column row
   if (compact) {
     return (
       <div
-        onClick={() => navigate(`/articles/${id}`)}
+        onClick={handleNavigate}
+        onMouseEnter={handlePrefetch}
         className="
           snap-start shrink-0 relative overflow-hidden
           bg-[#F7F8F9] rounded-[16px]
@@ -83,7 +159,7 @@ export function ArticleCard({
           w-full flex flex-col p-3.5 gap-3
         "
       >
-        <div className="w-full h-[180px] sm:h-[200px] rounded-[12px] overflow-hidden bg-gray-100">
+        <div className="w-full aspect-[16/10] rounded-[12px] overflow-hidden bg-gray-100 shrink-0">
           <img
             src={imageUrl || mockImage}
             alt={translatedTitle}
@@ -92,13 +168,19 @@ export function ArticleCard({
             onError={(e) => {
               e.currentTarget.src = mockImage;
             }}
-            className="w-full h-full object-cover pointer-events-none"
+            className="w-full h-full object-cover object-center pointer-events-none"
           />
         </div>
 
         <div className="flex items-center justify-between gap-2">
-          <span className="font-sans font-normal text-[11px] text-[#DE5D8F] bg-[#FCEFF4] rounded-[11px] px-2.5 py-1 whitespace-nowrap truncate" style={{ fontFamily: "'Inter', 'Noto Sans Thai', sans-serif" }}>
-            {translatedCategory}
+          <span
+            className="font-normal text-[11px] text-[#DE5D8F] rounded-[11px] px-2.5 py-1 whitespace-nowrap truncate"
+            style={{
+              backgroundColor: 'rgba(252, 239, 244, 0.85)',
+              fontFamily: "'Inter', 'Noto Sans Thai', sans-serif",
+            }}
+          >
+            {yearTag}
           </span>
           <button
             type="button"
@@ -129,7 +211,8 @@ export function ArticleCard({
 
   return (
     <div
-      onClick={() => navigate(`/articles/${id}`)}
+      onClick={handleNavigate}
+      onMouseEnter={handlePrefetch}
       className="
         snap-start shrink-0 relative overflow-hidden
         bg-[#F7F8F9] rounded-[16px]
@@ -141,8 +224,8 @@ export function ArticleCard({
     >
       {/* === MOBILE & TABLET LAYOUT (< xl) === */}
       <div className="flex flex-col p-4 w-full xl:hidden gap-3">
-        {/* Cover Image */}
-        <div className="w-full h-[220px] rounded-[12px] overflow-hidden bg-gray-100">
+        {/* Cover Image - responsive aspect ratio (F-LST-007) */}
+        <div className="w-full aspect-[16/10] sm:aspect-[16/9] rounded-[12px] overflow-hidden bg-gray-100 shrink-0">
           <img
             src={imageUrl || mockImage}
             alt={translatedTitle}
@@ -151,14 +234,20 @@ export function ArticleCard({
             onError={(e) => {
               e.currentTarget.src = mockImage;
             }}
-            className="w-full h-full object-cover pointer-events-none"
+            className="w-full h-full object-cover object-center pointer-events-none"
           />
         </div>
 
         {/* Category badge + Bookmark row */}
         <div className="flex items-center justify-between gap-2">
-          <span className="font-sans font-normal text-[12px] text-[#DE5D8F] bg-[#FCEFF4] rounded-[11px] px-3.5 py-1.5 whitespace-nowrap" style={{ fontFamily: "'Inter', 'Noto Sans Thai', sans-serif" }}>
-            {translatedCategory}
+          <span
+            className="font-normal text-[12px] text-[#DE5D8F] rounded-[11px] px-3.5 py-1.5 whitespace-nowrap"
+            style={{
+              backgroundColor: 'rgba(252, 239, 244, 0.85)',
+              fontFamily: "'Inter', 'Noto Sans Thai', sans-serif",
+            }}
+          >
+            {yearTag}
           </span>
           <button
             type="button"
@@ -203,15 +292,21 @@ export function ArticleCard({
             onError={(e) => {
               e.currentTarget.src = mockImage;
             }}
-            className="w-full h-full object-cover pointer-events-none"
+            className="w-full h-full object-cover object-center pointer-events-none"
           />
         </div>
 
         {/* Frame 6160: Category banner + Bookmark button (right: 22px, top: 22px, height: 40px, gap: 8px) */}
-        <div className="absolute right-[22px] top-[22px] h-[40px] flex items-center gap-[8px]">
+        <div className="absolute right-[22px] top-[22px] h-[40px] flex items-center gap-[8px] z-10">
           {/* System banner */}
-          <span className="h-[40px] px-5 bg-[#FCEFF4] text-[#DE5D8F] rounded-[11px] font-sans font-normal text-[14px] flex items-center justify-center whitespace-nowrap" style={{ fontFamily: "'Inter', 'Noto Sans Thai', sans-serif" }}>
-            {translatedCategory}
+          <span
+            className="h-[40px] px-5 text-[#DE5D8F] rounded-[11px] font-normal text-[14px] flex items-center justify-center whitespace-nowrap"
+            style={{
+              backgroundColor: 'rgba(252, 239, 244, 0.85)',
+              fontFamily: "'Inter', 'Noto Sans Thai', sans-serif",
+            }}
+          >
+            {yearTag}
           </span>
           {/* icon button */}
           <button
@@ -230,7 +325,7 @@ export function ArticleCard({
         </div>
 
         {/* text container (left: 304px, top: 107px, width: 194px, gap: 17px) */}
-        <div className="absolute left-[304px] top-[107px] w-[194px] flex flex-col gap-[17px]">
+        <div className="absolute left-[304px] top-[107px] w-[194px] flex flex-col gap-[17px] z-10">
           {/* Title */}
           <h3 className="font-serif text-[20px] font-bold leading-[28px] text-black line-clamp-3 break-words m-0">
             {translatedTitle}

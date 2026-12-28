@@ -149,7 +149,7 @@ export function DesktopMenu() {
                       <Link
                         key={dropdownItem.label}
                         to={dropdownItem.path}
-                        className="px-4 py-2 text-left hover:bg-pink-50/50 hover:!text-[#CA5582] transition-colors text-[16px]"
+                        className="px-4 py-2 text-left hover:bg-[#F5F5F6] transition-colors text-[16px]"
                         style={{
                           fontFamily: menuTextStyle.fontFamily,
                           color: menuTextStyle.color,
