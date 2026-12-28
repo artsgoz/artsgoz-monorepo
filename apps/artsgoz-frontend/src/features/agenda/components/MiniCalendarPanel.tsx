@@ -1,11 +1,24 @@
+import { useTranslation } from 'react-i18next';
 import { AgendaData } from '../hooks/useAgenda.js';
+import {
+  EN_DAYS_SHORT,
+  EN_MONTHS,
+  EN_MONTHS_SHORT,
+  THAI_DAYS_SHORT,
+  THAI_MONTHS_SHORT,
+} from '../constants.js';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 
 interface MiniCalendarPanelProps {
   data: AgendaData;
 }
 
+const EN_WEEKDAYS_MIN = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
+
 export function MiniCalendarPanel({ data }: MiniCalendarPanelProps) {
+  const { i18n } = useTranslation('home');
+  const isEn = i18n.language?.startsWith('en');
+
   const {
     monthNameThai,
     buddhistYear,
@@ -15,6 +28,7 @@ export function MiniCalendarPanel({ data }: MiniCalendarPanelProps) {
     nextMonth,
     selectedDate,
     setSelectedDate,
+    goToToday,
     eventsByDateKey,
     getDateKey,
     todayDate,
@@ -25,45 +39,82 @@ export function MiniCalendarPanel({ data }: MiniCalendarPanelProps) {
   } = data;
 
   const isCurrentMonth = month === todayMonth && year === todayYear;
+  const isViewingToday = isCurrentMonth && selectedDate === todayDate;
+
+  const selectedObj = new Date(year, month - 1, selectedDate);
+  const selectedDow = selectedObj.getDay();
+
+  const selectedHeaderLabel = isEn
+    ? `${EN_DAYS_SHORT[selectedDow]}, ${EN_MONTHS_SHORT[month]} ${selectedDate}`
+    : `${THAI_DAYS_SHORT[selectedDow]} ${selectedDate} ${THAI_MONTHS_SHORT[month]} ${buddhistYear}`;
+
+  const monthTitle = isEn
+    ? `${EN_MONTHS[month]} ${year}`
+    : `${monthNameThai} ${buddhistYear}`;
+
+  const weekdayLabels = isEn ? EN_WEEKDAYS_MIN : daysOfWeek;
+
+  // Group calendar cells into week rows (7 days each) for crisp iOS hairline row dividers
+  const weeks: (number | null)[][] = [];
+  for (let i = 0; i < calendarDays.length; i += 7) {
+    weeks.push(calendarDays.slice(i, i + 7));
+  }
 
   return (
-    <div className="flex flex-col h-full bg-transparent p-4 sm:p-6 md:p-8 select-none justify-between">
-      {/* Top Header: Left Chevron (No circle) | Centered Month & Year | Right Chevron (No circle) */}
-      <div className="flex items-center justify-between w-full pb-4 sm:pb-6 border-b-2 border-[#303030]/10">
-        {/* Left Chevron Button without circle border */}
+    <div className="flex flex-col h-full bg-white select-none font-serif">
+      {/* Top Selected Date Bar (matches iOS / rounded calendar top strip) */}
+      <div className="flex items-center justify-between gap-3 px-5 sm:px-6 pt-5 pb-4 border-b border-[#EFEFF1]">
+        <span className="font-serif text-[20px] sm:text-[22px] font-bold text-[#1A1C1C] leading-tight">
+          {selectedHeaderLabel}
+        </span>
+
         <button
           type="button"
-          onClick={prevMonth}
-          className="p-1 sm:p-2 text-[#303030] hover:text-[#D23976] hover:opacity-75 transition-all duration-200 cursor-pointer active:scale-95 shrink-0 bg-transparent border-none"
-          aria-label="Previous Month"
+          onClick={goToToday}
+          disabled={isViewingToday}
+          className={`font-serif text-[13px] sm:text-[14px] font-bold px-3 py-1 rounded-full transition-colors ${
+            isViewingToday
+              ? 'text-[#B5B5BA] cursor-default'
+              : 'text-[#DE5D8F] hover:bg-[#F5F5F6] cursor-pointer'
+          }`}
         >
-          <ChevronLeft className="w-6 h-6 sm:w-8 sm:h-8" strokeWidth={2.5} />
-        </button>
-
-        {/* Centered Month & Year Text */}
-        <div className="flex items-center gap-2 font-serif text-[20px] sm:text-[24px] md:text-[28px] lg:text-[32px] font-bold text-[#303030]">
-          <span>{monthNameThai}</span>
-          <span>{buddhistYear}</span>
-        </div>
-
-        {/* Right Chevron Button without circle border */}
-        <button
-          type="button"
-          onClick={nextMonth}
-          className="p-1 sm:p-2 text-[#303030] hover:text-[#D23976] hover:opacity-75 transition-all duration-200 cursor-pointer active:scale-95 shrink-0 bg-transparent border-none"
-          aria-label="Next Month"
-        >
-          <ChevronRight className="w-6 h-6 sm:w-8 sm:h-8" strokeWidth={2.5} />
+          {isEn ? 'Today' : 'วันนี้'}
         </button>
       </div>
 
-      {/* Days of Week Row */}
-      <div className="grid grid-cols-7 text-center my-3">
-        {daysOfWeek.map((day, idx) => (
+      {/* Month & Year Navigation Row */}
+      <div className="flex items-center justify-between px-5 sm:px-6 pt-4 pb-2">
+        <span className="font-serif text-[16px] sm:text-[17px] font-bold text-[#1A1C1C]">
+          {monthTitle}
+        </span>
+
+        <div className="flex items-center gap-1">
+          <button
+            type="button"
+            onClick={prevMonth}
+            className="w-8 h-8 rounded-full flex items-center justify-center text-[#303030] hover:bg-[#F5F5F6] transition-colors cursor-pointer active:scale-95"
+            aria-label={isEn ? 'Previous Month' : 'เดือนก่อนหน้า'}
+          >
+            <ChevronLeft className="w-5 h-5" strokeWidth={2} />
+          </button>
+          <button
+            type="button"
+            onClick={nextMonth}
+            className="w-8 h-8 rounded-full flex items-center justify-center text-[#303030] hover:bg-[#F5F5F6] transition-colors cursor-pointer active:scale-95"
+            aria-label={isEn ? 'Next Month' : 'เดือนถัดไป'}
+          >
+            <ChevronRight className="w-5 h-5" strokeWidth={2} />
+          </button>
+        </div>
+      </div>
+
+      {/* Days of Week Header Row */}
+      <div className="grid grid-cols-7 text-center px-4 sm:px-5 pt-2 pb-2">
+        {weekdayLabels.map((day, idx) => (
           <span
             key={idx}
-            className={`font-serif text-[16px] md:text-[18px] font-bold ${
-              idx === 0 ? 'text-[#D23976]' : idx === 6 ? 'text-[#0165F8]' : 'text-[#818181]'
+            className={`font-serif text-[12px] sm:text-[13px] font-bold ${
+              idx === 0 || idx === 6 ? 'text-[#A0A0A6]' : 'text-[#6D6D6D]'
             }`}
           >
             {day}
@@ -71,66 +122,61 @@ export function MiniCalendarPanel({ data }: MiniCalendarPanelProps) {
         ))}
       </div>
 
-      {/* Calendar Grid (Figma Node #8000:45262) — Square border around day + dots with transparent background */}
-      <div className="grid grid-cols-7 text-center gap-y-1.5 sm:gap-y-2 gap-x-0.5 sm:gap-x-1 my-auto">
-        {calendarDays.map((day, idx) => {
-          if (day === null) {
-            return <div key={idx} className="w-8 h-8 sm:w-11 sm:h-11 md:w-13 md:h-13 aspect-square mx-auto" />;
-          }
+      {/* Calendar Weeks Grid with iOS Hairline Row Dividers */}
+      <div className="flex-1 flex flex-col justify-between px-4 sm:px-5 pb-5">
+        {weeks.map((week, weekIdx) => (
+          <div
+            key={weekIdx}
+            className="grid grid-cols-7 text-center border-t border-[#F1F1F3] pt-2 pb-1"
+          >
+            {week.map((day, colIdx) => {
+              if (day === null) {
+                return <div key={colIdx} className="h-[44px] sm:h-[48px]" />;
+              }
 
-          const dateKey = getDateKey(day);
-          const dayEvents = eventsByDateKey[dateKey] || [];
-          const eventCount = Math.min(dayEvents.length, 3);
-          const hasEvents = eventCount > 0;
-          const isSelected = selectedDate === day;
-          const isToday = isCurrentMonth && day === todayDate;
+              const dateKey = getDateKey(day);
+              const hasEvents = (eventsByDateKey[dateKey]?.length ?? 0) > 0;
+              const isSelected = selectedDate === day;
+              const isToday = isCurrentMonth && day === todayDate;
+              const isWeekend = colIdx === 0 || colIdx === 6;
 
-          return (
-            <button
-              key={idx}
-              type="button"
-              onClick={() => setSelectedDate(day)}
-              className={`flex flex-col items-center justify-center p-0.5 sm:p-1 rounded-[6px] aspect-square transition-all duration-200 cursor-pointer relative focus:outline-none w-8 h-8 sm:w-11 sm:h-11 md:w-13 md:h-13 mx-auto ${
-                isSelected
-                  ? 'border-2 border-[#D23976] bg-transparent text-[#D23976] shadow-xs'
-                  : isToday
-                  ? 'bg-[#D23976] text-white shadow-xs'
-                  : 'text-[#D23976] hover:bg-[#303030]/10 border-2 border-transparent'
-              }`}
-            >
-              {/* Day Number */}
-              <span
-                className={`font-serif text-[14px] sm:text-[18px] md:text-[22px] font-bold leading-none ${
-                  isToday ? 'text-white font-black' : isSelected ? 'text-[#D23976] font-black' : ''
-                }`}
-              >
-                {day}
-              </span>
+              return (
+                <div
+                  key={colIdx}
+                  className="flex flex-col items-center justify-start"
+                >
+                  <button
+                    type="button"
+                    onClick={() => setSelectedDate(day)}
+                    aria-pressed={isSelected}
+                    className={`w-9 h-9 sm:w-10 sm:h-10 rounded-full flex items-center justify-center font-serif text-[15px] sm:text-[16px] leading-none transition-colors cursor-pointer focus:outline-none ${
+                      isSelected
+                        ? 'bg-[#DE5D8F] text-white font-bold shadow-[0_2px_8px_rgba(222,93,143,0.32)]'
+                        : isToday
+                        ? 'border-[1.5px] border-[#DE5D8F] text-[#DE5D8F] font-bold hover:bg-[#F5F5F6]'
+                        : isWeekend
+                        ? 'text-[#9A9AA0] font-normal hover:bg-[#F5F5F6]'
+                        : 'text-[#1A1C1C] font-medium hover:bg-[#F5F5F6]'
+                    }`}
+                  >
+                    {day}
+                  </button>
 
-              {/* Event Dots Container */}
-              <div className="flex items-center gap-0.5 sm:gap-1 mt-0.5 sm:mt-1 h-1.5 sm:h-2">
-                {hasEvents ? (
-                  Array.from({ length: eventCount }).map((_, dotIdx) => (
-                    <span
-                      key={dotIdx}
-                      className={`w-1 h-1 sm:w-1.5 sm:h-1.5 rounded-full ${
-                        isToday
-                          ? 'bg-white'
-                          : dotIdx === 0
-                          ? 'bg-[#303030]'
-                          : dotIdx === 1
-                          ? 'bg-[#F58A07]'
-                          : 'bg-[#D23976]'
-                      }`}
-                    />
-                  ))
-                ) : (
-                  <span className="w-1 h-1 sm:w-1.5 sm:h-1.5 opacity-0" />
-                )}
-              </div>
-            </button>
-          );
-        })}
+                  {/* iOS Event Indicator Dot */}
+                  <div className="h-2 flex items-center justify-center mt-0.5">
+                    {hasEvents && (
+                      <span
+                        className={`w-1.5 h-1.5 rounded-full ${
+                          isSelected ? 'bg-[#E992B4]' : 'bg-[#DE5D8F]'
+                        }`}
+                      />
+                    )}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        ))}
       </div>
     </div>
   );

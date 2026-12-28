@@ -37,10 +37,28 @@ export const THAI_MONTHS_SHORT = [
 ];
 
 /** Thai day-of-week full names (0=อาทิตย์) */
-export const THAI_DAYS_FULL = ['อาทิตย์', 'จันทร์', 'อังคาร', 'พุธ', 'พฤหัส', 'ศุกร์', 'เสาร์'];
+export const THAI_DAYS_FULL = ['อาทิตย์', 'จันทร์', 'อังคาร', 'พุธ', 'พฤหัสบดี', 'ศุกร์', 'เสาร์'];
 
 /** Thai day-of-week abbrev */
 export const THAI_DAYS_SHORT = ['อา.', 'จ.', 'อ.', 'พ.', 'พฤ.', 'ศ.', 'ส.'];
+
+/** English month names (1-indexed) */
+export const EN_MONTHS = [
+  '', 'January', 'February', 'March', 'April', 'May', 'June',
+  'July', 'August', 'September', 'October', 'November', 'December',
+];
+
+/** English month short names (1-indexed) */
+export const EN_MONTHS_SHORT = [
+  '', 'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
+  'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
+];
+
+/** English day-of-week full names (0=Sunday) */
+export const EN_DAYS_FULL = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+
+/** English day-of-week short names */
+export const EN_DAYS_SHORT = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 
 /** Convert CE year to Buddhist Era (BE) */
 export function toBuddhistYear(ceYear: number): number {
@@ -59,19 +77,27 @@ export interface CalendarEvent {
   tags: Array<'today' | 'tomorrow' | 'important' | 'dont-forget'>;
 }
 
+/** Format a Date object into ISO YYYY-MM-DD key */
+export function formatDateKey(date: Date): string {
+  const y = date.getFullYear();
+  const m = String(date.getMonth() + 1).padStart(2, '0');
+  const d = String(date.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
+
+/** Add days safely across month/year boundaries and return ISO YYYY-MM-DD key */
+function addDaysKey(refDate: Date, offsetDays: number): string {
+  const target = new Date(refDate.getFullYear(), refDate.getMonth(), refDate.getDate() + offsetDays);
+  return formatDateKey(target);
+}
+
 /** Mock events using real ISO date keys — replace values with real API data */
 export function getMockEvents(refDate: Date): Record<string, CalendarEvent[]> {
-  const y = refDate.getFullYear();
-  const m = String(refDate.getMonth() + 1).padStart(2, '0');
-  const today = refDate.getDate();
-
-  const pad = (d: number) => String(d).padStart(2, '0');
-
-  const todayKey = `${y}-${m}-${pad(today)}`;
-  const tomorrowKey = `${y}-${m}-${pad(today + 1)}`;
-  const day3Key = `${y}-${m}-${pad(today + 2)}`;
-  const day5Key = `${y}-${m}-${pad(today + 4)}`;
-  const day8Key = `${y}-${m}-${pad(today + 7)}`;
+  const todayKey = addDaysKey(refDate, 0);
+  const tomorrowKey = addDaysKey(refDate, 1);
+  const day3Key = addDaysKey(refDate, 2);
+  const day5Key = addDaysKey(refDate, 4);
+  const day8Key = addDaysKey(refDate, 7);
 
   return {
     [todayKey]: [

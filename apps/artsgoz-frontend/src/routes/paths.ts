@@ -11,6 +11,7 @@ export const PATHS = {
   INTERNSHIPS: '/internships',
   INTERNSHIPS_OPEN: '/internships/open',
   INTERNSHIPS_REVIEW: '/internships/review',
+  INTERNSHIPS_DETAIL: '/internships/:id',
   ARTICLES: '/articles',
   SAVED: '/saved',
   CLUBS: '/clubs',

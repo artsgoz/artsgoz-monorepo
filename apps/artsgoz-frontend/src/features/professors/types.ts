@@ -1,18 +1,14 @@
-// Professor feature types
+// Professor feature types (aligned with live professorApi + Excel fields)
 export interface Professor {
   id: string;
-  nameKey: string;
-  email: string;
-  abbreviationKey: string;
-  departmentKey: string;
-  statusKey: string;
-  locationKey: string;
-  achievementsKeys: string[];
-  qualificationsKeys: string[];
-  coursesKeys: string[];
-}
-
-export interface ProfessorsFilter {
+  abbreviation: string;
+  nameTh: string;
+  nameEn: string;
   department: string;
-  status: string;
+  email?: string;
+  status?: string;
+  location?: string;
+  achievements?: string[];
+  qualifications?: string[];
+  courses?: string[];
 }
