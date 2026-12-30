@@ -234,6 +234,12 @@ export function CreateArticlePage() {
   );
   const [referenceInput, setReferenceInput] = useState('');
 
+  // Footnotes (เชิงอรรถ)
+  const [footnotes, setFootnotes] = useState<string[]>(
+    () => cachedArticle?.footnotes || [],
+  );
+  const [footnoteInput, setFootnoteInput] = useState('');
+
   // Cover Image
   const [coverImage, setCoverImage] = useState<string | null>(
     () => cachedArticle?.coverImage || cachedArticle?.imageUrl || null,
@@ -317,6 +323,7 @@ export function CreateArticlePage() {
     setIllustrator(article.illustrator || '');
     setYear(toBuddhistYear(article.year || article.publishedAt) || '2569');
     setReferences(Array.isArray(article.references) ? article.references : []);
+    setFootnotes(Array.isArray(article.footnotes) ? article.footnotes : []);
     setCoverImage(article.coverImage || article.imageUrl || null);
     setVisibility(article.visibility || 'สาธารณะ');
     setArticleStatus(article.status || 'ร่างบทความ');
@@ -352,6 +359,8 @@ export function CreateArticlePage() {
     setYear('2569');
     setReferences([]);
     setReferenceInput('');
+    setFootnotes([]);
+    setFootnoteInput('');
     setCoverImage(null);
     setVisibility('สาธารณะ');
     setArticleStatus('ร่างบทความ');
@@ -609,6 +618,18 @@ export function CreateArticlePage() {
     setReferences((prev) => prev.filter((_, i) => i !== index));
   };
 
+  const handleAddFootnote = () => {
+    if (!footnoteInput.trim()) return;
+    markDirty();
+    setFootnotes((prev) => [...prev, footnoteInput.trim()]);
+    setFootnoteInput('');
+  };
+
+  const handleRemoveFootnote = (index: number) => {
+    markDirty();
+    setFootnotes((prev) => prev.filter((_, i) => i !== index));
+  };
+
   const buildArticlePayload = (
     targetStatus: 'เผยแพร่แล้ว' | 'ร่างบทความ',
   ): Partial<BackofficeArticle> => {
@@ -649,6 +670,7 @@ export function CreateArticlePage() {
       illustrator: illustrator.trim(),
       year: year.trim(),
       references,
+      footnotes,
       category,
       categories: selectedCats.length > 0 ? selectedCats : [category],
       metaDescription: metaDesc.trim(),
@@ -1203,6 +1225,26 @@ export function CreateArticlePage() {
               )}
             </article>
 
+            {/* Footnotes preview ("เชิงอรรถ" - Research paper bottom margin style) */}
+            {footnotes.length > 0 && (
+              <section
+                aria-label="เชิงอรรถ"
+                className="flex flex-col gap-2.5 w-full pt-4"
+              >
+                <div className="w-40 sm:w-52 border-t border-[#99999A]/80" />
+                <span className="font-serif text-[12.5px] font-bold text-[#8B8B8C] tracking-wide">
+                  เชิงอรรถ
+                </span>
+                <ol className="m-0 pl-5 list-decimal flex flex-col gap-1.5 font-serif text-[13.5px] sm:text-[14.5px] leading-[24px] text-[#4A4A4A]">
+                  {footnotes.map((note, idx) => (
+                    <li key={idx} className="pl-1 break-words">
+                      {note}
+                    </li>
+                  ))}
+                </ol>
+              </section>
+            )}
+
             {/* References preview ("รายการอ้างอิง" - Matches Frontend) */}
             {references.length > 0 && (
               <div className="flex flex-col gap-4 w-full pt-6 border-t border-gray-200">
@@ -1546,6 +1588,70 @@ export function CreateArticlePage() {
                     </div>
                   </div>
                 )}
+              </div>
+
+              {/* Footnotes (เชิงอรรถ) Card */}
+              <div className="bg-white rounded-[16px] border border-[#DFDFE0] p-6 flex flex-col gap-4 shadow-xs">
+                <div className="flex items-center justify-between">
+                  <h3 className="font-bold text-[#1A1C1C] m-0 text-[18px] font-serif">
+                    เชิงอรรถ (Footnotes)
+                  </h3>
+                  <span className="text-[13px] text-gray-400 font-serif">
+                    {footnotes.length} รายการ
+                  </span>
+                </div>
+                <p className="text-[13px] text-[#6D6D6D] m-0 font-serif">
+                  ใส่เนื้อหาเพิ่มเติม คำอธิบายขยายความ หรือหมายเหตุ (จะแสดงเป็นเชิงอรรถด้านล่างสุดของบทความพร้อมเลขลำดับ)
+                </p>
+
+                {footnotes.length > 0 && (
+                  <div className="flex flex-col gap-2">
+                    {footnotes.map((note, idx) => (
+                      <div
+                        key={idx}
+                        className="flex items-start gap-2 p-3 rounded-[8px] bg-[#FAFAFA] border border-[#DFDFE0]"
+                      >
+                        <span className="text-[14px] font-bold text-[#DE5D8F] pt-0.5 shrink-0">
+                          {idx + 1}.
+                        </span>
+                        <span className="flex-1 text-[14px] font-serif text-[#1A1C1C] break-words">
+                          {note}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => handleRemoveFootnote(idx)}
+                          className="p-1 text-gray-400 hover:text-red-500 border-none bg-transparent cursor-pointer transition-colors shrink-0"
+                          title="ลบรายการนี้"
+                        >
+                          <X size={16} />
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                )}
+
+                <div className="flex items-center gap-2">
+                  <input
+                    type="text"
+                    value={footnoteInput}
+                    onChange={(e) => setFootnoteInput(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') {
+                        e.preventDefault();
+                        handleAddFootnote();
+                      }
+                    }}
+                    placeholder="พิมพ์ข้อความเชิงอรรถ เช่น คำอธิบายเพิ่มเติม, หมายเหตุ..."
+                    className="flex-1 px-3 py-2 rounded-[8px] border border-[#DFDFE0] text-[14px] font-serif outline-none focus:border-[#DE5D8F]"
+                  />
+                  <button
+                    type="button"
+                    onClick={handleAddFootnote}
+                    className="px-4 py-2 rounded-[8px] bg-[#E992B4] hover:bg-[#DE5D8F] text-white border-none font-bold text-[14px] cursor-pointer font-serif transition-colors active:scale-95 shrink-0"
+                  >
+                    + เพิ่ม
+                  </button>
+                </div>
               </div>
 
               {/* References (รายการอ้างอิง) Card */}

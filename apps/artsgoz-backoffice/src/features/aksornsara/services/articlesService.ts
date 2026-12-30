@@ -19,6 +19,7 @@ export interface BackofficeArticle {
   imageUrl?: string;
   bodyImages?: string[];
   references?: string[];
+  footnotes?: string[];
   status: 'เผยแพร่แล้ว' | 'ร่างบทความ' | 'รออนุมัติ';
   views: number;
   contentHtml?: string;
@@ -129,6 +130,7 @@ function mapDtoToArticle(dto: ArticleDto): BackofficeArticle {
     coverImage: cover,
     imageUrl: cover,
     references: Array.isArray(dto.references) ? dto.references : [],
+    footnotes: Array.isArray(dto.footnotes) ? dto.footnotes : [],
     status:
       dto.status === 'published'
         ? 'เผยแพร่แล้ว'
@@ -368,6 +370,7 @@ export class ArticlesService {
         categories,
         tags: data.tags || [],
         references: data.references || [],
+        footnotes: data.footnotes || [],
         meta_description: data.metaDescription || '',
         published_at: publishedAtIso ?? null,
       });
@@ -408,6 +411,7 @@ export class ArticlesService {
         publishedAt: publishedAtIso || now.toISOString(),
         updatedAt: now.toISOString(),
         references: data.references || [],
+        footnotes: data.footnotes || [],
         isNewlyCreated: true,
       };
       this.upsertArticle(created);
@@ -463,6 +467,7 @@ export class ArticlesService {
       categories,
       tags: updates.tags,
       references: updates.references,
+      footnotes: updates.footnotes,
       meta_description: updates.metaDescription,
       visibility:
         updates.visibility === 'ส่วนตัว'

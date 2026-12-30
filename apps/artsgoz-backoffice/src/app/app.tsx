@@ -34,9 +34,15 @@ export function App() {
     );
   return (
     <>
-      <div className="flex justify-end items-center gap-4 p-3 border-b bg-white">
-        <span>{profile.email}</span>
-        <button onClick={() => void logout()}>Sign out</button>
+      <div className="w-full max-w-full flex justify-end items-center gap-4 px-5 py-3 border-b bg-white box-border">
+        <span className="truncate text-sm text-gray-700">{profile.email}</span>
+        <button
+          type="button"
+          onClick={() => void logout()}
+          className="shrink-0 whitespace-nowrap text-sm font-medium text-gray-900 hover:text-[#DE5D8F] cursor-pointer bg-transparent border-none p-0"
+        >
+          Sign out
+        </button>
       </div>
       <AppRouter />
     </>

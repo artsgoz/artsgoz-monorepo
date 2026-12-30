@@ -19,6 +19,7 @@ export interface ArticleDetail extends ArticleSummary {
   proofreader?: string;
   illustrator?: string;
   references?: string[];
+  footnotes?: string[];
   content?: string[];
   contentHtml?: string;
 }
