@@ -4,6 +4,7 @@ hosting_custom_domains = {
 }
 api_custom_domain         = "dev.api.aksornsara.artsgoz.com"
 frontend_maintenance_mode = false
+firebase_project_id       = "artsgoz-artsgoz-web-develop"
 firebase_web_app_id       = "1:78095182747:web:36aa85a087341efc194f3e"
 
 # Enable after this repository is linked through Cloud Build v2 in this project.

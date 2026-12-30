@@ -1,16 +1,15 @@
-data "google_firebase_web_app_config" "artsgoz" {
+data "google_firebase_web_app_config" "auth" {
   provider = google-beta
-  count    = var.firebase_web_app_id == null ? 0 : 1
 
-  project    = "artsgoz-artsgoz-web-staging"
+  project    = var.firebase_project_id
   web_app_id = var.firebase_web_app_id
 }
 
 locals {
-  firebase_substitutions = var.firebase_web_app_id == null ? {} : {
-    _FIREBASE_API_KEY     = data.google_firebase_web_app_config.artsgoz[0].api_key
-    _FIREBASE_AUTH_DOMAIN = data.google_firebase_web_app_config.artsgoz[0].auth_domain
-    _FIREBASE_PROJECT_ID  = "artsgoz-artsgoz-web-staging"
+  firebase_substitutions = {
+    _FIREBASE_API_KEY     = data.google_firebase_web_app_config.auth.api_key
+    _FIREBASE_AUTH_DOMAIN = data.google_firebase_web_app_config.auth.auth_domain
+    _FIREBASE_PROJECT_ID  = var.firebase_project_id
     _FIREBASE_APP_ID      = var.firebase_web_app_id
   }
 }

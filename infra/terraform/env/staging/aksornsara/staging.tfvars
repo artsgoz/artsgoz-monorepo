@@ -4,7 +4,9 @@ hosting_custom_domains = {
 }
 api_custom_domain         = "staging.api.aksornsara.artsgoz.com"
 frontend_maintenance_mode = false
-firebase_web_app_id       = null
+firebase_project_id       = "artsgoz-artsgoz-web-staging"
+# TODO: set from infra/terraform/env/staging/artsgoz output `firebase_web_app_id`
+firebase_web_app_id = ""
 
 # Enable after this repository is linked through Cloud Build v2 in this project.
 cloud_build_repository = {

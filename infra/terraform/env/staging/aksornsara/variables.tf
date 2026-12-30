@@ -54,8 +54,22 @@ variable "api_base_url" {
   default     = ""
 }
 
-variable "firebase_web_app_id" {
-  description = "Firebase web app ID in the matching artsgoz project, from its firebase_web_app_id output. Null keeps the frontend's built-in config."
+variable "firebase_project_id" {
+  description = "Firebase project ID providing Auth for Aksornsara (currently the matching artsgoz project; switch to Aksornsara's own project later)."
   type        = string
-  default     = null
+
+  validation {
+    condition     = trimspace(var.firebase_project_id) != ""
+    error_message = "firebase_project_id must not be empty."
+  }
+}
+
+variable "firebase_web_app_id" {
+  description = "Firebase web app ID in firebase_project_id (from the matching artsgoz project's firebase_web_app_id output while Auth is shared)."
+  type        = string
+
+  validation {
+    condition     = trimspace(var.firebase_web_app_id) != ""
+    error_message = "firebase_web_app_id must not be empty."
+  }
 }
